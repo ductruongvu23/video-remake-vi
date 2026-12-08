@@ -7,7 +7,10 @@ const calc: CalculateMetadataFunction<RemakeProps> = ({ props }) => {
   const size = SIZES[props.shotlist.aspect] ?? SIZES['9:16'];
   const lastShot = Math.max(...props.shotlist.shots.map((s) => s.end));
   const lastSpeech = Math.max(...props.timing.sentences.map((s) => s.end));
-  return { ...size, fps: FPS, durationInFrames: Math.ceil(Math.max(lastShot, lastSpeech) * FPS) };
+  const intro = props.branding?.intro?.seconds ?? 0;
+  const outro = props.branding?.outro?.seconds ?? 0;
+  const content = Math.ceil(Math.max(lastShot, lastSpeech) * FPS);
+  return { ...size, fps: FPS, durationInFrames: Math.round(intro * FPS) + content + Math.round(outro * FPS) };
 };
 
 const demo: RemakeProps = {

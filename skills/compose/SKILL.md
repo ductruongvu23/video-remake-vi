@@ -143,6 +143,14 @@ DemoStage còn có các prop `zoom`, `bandY`, `bg`, `ink`, `accent`. Cảnh tự
 tính từ đầu cảnh, `width`, `height`). Cảnh playwright dùng `ClipShot` mặc định, không cần đăng ký.
 Phụ đề, lời đọc và chuyển cảnh do khung `Remake` lo — **không** tự vẽ phụ đề trong cảnh.
 
+**Nhận diện kênh** (`job.json → branding`, ghi bằng `vremake_cli.py init/brief`) cũng do khung `Remake` vẽ — **không**
+tự vẽ logo/intro/outro trong cảnh: intro chạy trước phần nội dung, logo ở góc suốt phần nội dung, outro (tên kênh, câu
+kêu gọi, nút "Theo dõi", tiếng `outro.wav`) sau cùng. `new_project.py` chép logo và `outro.wav` vào `public/`.
+- Thời gian trong `shotlist.json`/`timing.json` vẫn tính từ đầu phần nội dung (0 = câu đầu), không cộng intro.
+- Logo góc trên: DemoStage tự đẩy headline né logo. Chữ tự chèn thêm ở góc có logo (16:9 hoặc ngoài DemoStage) phải
+  chừa ô cỡ `size × cạnh ngắn + 7%` ở góc đó (dùng `useLogoInset()` từ `../Branding` nếu cần).
+- Logo góc dưới dễ đè phụ đề — khuyên người dùng chọn góc trên.
+
 Kiểm kiểu: `cd JOB/remotion && npx tsc --noEmit`.
 
 ## 6. Tự kiểm từng cảnh
@@ -152,6 +160,10 @@ Xuất ảnh tĩnh giữa mỗi cảnh trong **một lần chạy** (bundle mộ
 ```
 node ROOT/scripts/render.mjs still --job JOB --at 2.5,6.1,9.0 --prefix v1     # → JOB/stills/v1-<giây>.png
 ```
+
+`--at` tính theo giây của shotlist (job có intro thì tự cộng độ dài intro). Muốn xem chính intro/outro: thêm `--abs`
+(giây tuyệt đối của video, ví dụ `--abs --at 1.2` cho intro). Có logo/intro/outro thì xem thêm 1 ảnh intro, 1 ảnh outro
+lúc nút đã đổi "Đã theo dõi", và kiểm logo không che tiêu đề.
 
 Mốc nên chọn lúc demo đã hiện nội dung chính (khoảng 60–80% cảnh); xuất **mọi cảnh**, không chọn mẫu. Xem **từng
 ảnh** và sửa: chữ tràn/bị cắt, chồng lên phụ đề, chữ sai dấu, chữ lặp, chữ Anh/Trung còn sót (kể cả trong ảnh), số

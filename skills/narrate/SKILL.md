@@ -28,6 +28,16 @@ PY ROOT/scripts/narrate.py --job JOB [--voice "Hải Đăng"] [--tempo 1.12]
 Đầu ra: `JOB/narration.wav` (48 kHz mono, −14 LUFS, đỉnh ≤ −1 dBTP), `JOB/timing.json` (mỗi câu: `idx`, `idea_id`,
 `text`, `start`, `end` tính bằng giây sau khi tăng tốc). Mã thoát 2 = kịch bản có dòng thiếu mã ý hoặc tempo sai.
 
+**Outro kêu gọi theo dõi** (khi `job.json → branding.outro.voice` bật): `narrate.py` đọc luôn câu kêu gọi thành
+`JOB/outro.wav` (cùng giọng, tốc độ, −14 LUFS; không nằm trong timing.json vì không thuộc kịch bản đã kiểm ý). Chỉ đọc
+lại riêng câu này (khi `status` báo `BƯỚC TIẾP: outro-voice`, hoặc sau khi đổi câu bằng `vremake_cli.py brief`):
+
+```
+PY ROOT/scripts/narrate.py --job JOB --outro-only [--voice "Hải Đăng"] [--tempo 1.12]
+```
+
+Báo `CẢNH BÁO` khi câu đọc dài hơn outro − 0,4 s → rút gọn câu hoặc tăng `--outro` (hỏi người dùng).
+
 Kiểm nhanh âm lượng:
 
 ```

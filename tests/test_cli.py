@@ -27,7 +27,7 @@ def test_init_writes_job(tmp_path, capsys):
 
 def test_status_reports_next(tmp_path, capsys):
     v = tmp_path / "a.mp4"; v.write_bytes(b"x")
-    cli.main(["init", str(v), "--jobs-dir", str(tmp_path)])
+    cli.main(["init", str(v), "--jobs-dir", str(tmp_path), "--no-branding"])
     capsys.readouterr()
     assert cli.main(["status", "--job", str(tmp_path / "a")]) == 0
     out = capsys.readouterr().out

@@ -99,6 +99,25 @@ Mở Claude Code hoặc Codex và nói:
 
 > Dùng skill video-remake-vi dựng lại video `D:\video.mp4` bằng giọng Việt, khung 9:16.
 
+Trước khi làm, agent hỏi một lần về **nhận diện kênh** (câu nào bạn đã nói trong yêu cầu thì bỏ qua):
+
+| Câu hỏi | Mặc định / giới hạn |
+|---|---|
+| Tên kênh | hiện ở intro và outro |
+| Chèn logo không? File ảnh, góc nào, cỡ bao nhiêu | góc trên-phải, 12% cạnh ngắn; hiện suốt phần nội dung |
+| Intro đầu video mấy giây, tiêu đề gì | 1–6 giây (gợi ý 2–3); tiêu đề mặc định là tên kênh |
+| Outro kêu gọi theo dõi mấy giây, câu gì, có đọc thành tiếng không | 2–10 giây (gợi ý 4–5); đọc bằng cùng giọng |
+
+Có thể nói sẵn luôn, ví dụ:
+
+> … khung 9:16, kênh "Casio Toán Vui", logo `D:\logo.png` góc trên phải, intro 2,5 giây, outro 5 giây
+> câu "Theo dõi kênh để xem thêm mẹo Casio nhé!".
+
+Không muốn gì thì nói "không cần logo/intro/outro". Đổi ý sau khi làm xong:
+`python scripts/vremake_cli.py brief --job <thư-mục-job> --outro 6 --outro-text "…"` rồi để agent dựng lại.
+
+![Intro, logo góc và outro kêu gọi theo dõi](docs/images/vi-du-nhan-dien-kenh.jpg)
+
 Agent tự đi qua 8 bước. Mỗi lúc có thể xem tiến độ:
 
 ```powershell
@@ -116,6 +135,7 @@ Kết quả trong `job/<tên-video>/`:
 | `transcript.json`, `ideas.json`, `script.vi.md` | Lời gốc, danh sách ý, kịch bản tiếng Việt |
 | `fidelity.json` | Kết quả kiểm ý độc lập |
 | `narration.wav`, `timing.json` | Giọng đọc và mốc thời gian từng câu |
+| `outro.wav` | Câu kêu gọi theo dõi ở outro (nếu chọn đọc thành tiếng) |
 | `shotlist.json`, `remotion/` | Kịch bản cảnh và dự án Remotion (mở bằng `npx remotion studio`) |
 
 Thời gian: video ~2–3 phút mất khoảng 15–50 phút tuỳ máy và agent.

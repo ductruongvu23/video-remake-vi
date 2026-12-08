@@ -43,16 +43,21 @@ Bạn không tham gia dựng video. Chỉ đọc, không sửa file.
 {files}
 
 {how}
-Mỗi ảnh `review/<cảnh>.jpg` là khung giữa của cảnh đó (tên cảnh khớp shotlist.json).
+Mỗi ảnh `review/<cảnh>.jpg` là khung giữa của cảnh đó (tên cảnh khớp shotlist.json); INTRO.jpg/OUTRO.jpg (nếu có)
+là khung của intro/outro kênh.
 
 Chấm theo hướng dẫn rà soát của video-shotcraft (dưới đây), cộng thêm các điểm bắt buộc của bộ skill này:
 1. Chữ trên hình là tiếng Việt đúng dấu, không còn chữ Anh/Trung thừa từ demo mẫu (tên riêng, tên engine, lệnh được phép).
-2. Không còn logo/tên thương hiệu của thư viện mẫu (video-shotcraft, Shotcraft...).
+2. Không còn logo/tên thương hiệu của thư viện mẫu (video-shotcraft, Shotcraft...). Logo/tên KÊNH của người dùng
+   (dòng "Nhận diện kênh" trong report.md) là được phép.
 3. Nội dung hình khớp ý của câu thoại cùng thời điểm (script.vi.md + timing.json), không thêm thông tin sai.
    Đọc TỪNG nhãn chữ trên hình: phân nhóm, sơ đồ, mũi tên, thứ tự phải đúng quan hệ trong lời (ví dụ tên engine
    không được xếp dưới nhánh "công việc"). Sai quan hệ/phân nhóm là lỗi "nang".
 4. Không cảnh nào trùng thẻ animation; hai cảnh liền nhau không cùng chuyển cảnh (xem report.md).
 5. Bố cục hợp tỉ lệ khung: chữ không bị cắt, phụ đề không đè chữ quan trọng.
+6. Nhận diện kênh (nếu report.md có): logo góc không che chữ/tiêu đề của cảnh; ảnh INTRO.jpg/OUTRO.jpg có tên kênh,
+   câu kêu gọi đúng như report.md, đúng dấu, không bị cắt. Sai câu kêu gọi hoặc logo che chữ là lỗi "nang"
+   (ghi shot là "INTRO"/"OUTRO" hoặc cảnh bị che).
 
 --- HƯỚNG DẪN RÀ SOÁT SHOTCRAFT ---
 {guide_txt}

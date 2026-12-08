@@ -20,6 +20,23 @@ export type Sentence = {
   end: number;
 };
 
+export type LogoCfg = {
+  /** Tên file trong public/ (new_project.py chép từ job.json). */
+  path: string;
+  position: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
+  /** Cạnh dài nhất của logo = size × cạnh ngắn của khung. */
+  size: number;
+  opacity: number;
+};
+
+/** Nhận diện kênh (job.json → branding). Thời gian shotlist/timing tính từ đầu phần nội dung, sau intro. */
+export type Branding = {
+  channel: string | null;
+  logo: LogoCfg | null;
+  intro: { seconds: number; title: string | null } | null;
+  outro: { seconds: number; text: string; voice: boolean; audio: string | null } | null;
+};
+
 export type RemakeProps = {
   shotlist: { aspect: Aspect; fps: 60; shots: Shot[] };
   timing: { tempo: number; voice: string; sample_rate: number; sentences: Sentence[] };
@@ -27,6 +44,7 @@ export type RemakeProps = {
   bgm: string | null;
   bgmVolume?: number;
   subtitles?: boolean;
+  branding?: Branding | null;
 };
 
 /** Props mọi component cảnh nhận được. Thời gian trong `sentences` tính theo giây từ đầu CẢNH. */

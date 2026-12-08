@@ -81,9 +81,42 @@ def build(job: Path, bgm: Path | None = None, link_node_modules: bool = True) ->
     if bgm:
         bgm_rel = "bgm" + Path(bgm).suffix.lower()
         shutil.copy2(bgm, pub / bgm_rel)
-    props = {"shotlist": shotlist, "timing": timing, "audio": "narration.wav", "bgm": bgm_rel}
+    props = {"shotlist": shotlist, "timing": timing, "audio": "narration.wav", "bgm": bgm_rel,
+             "branding": _branding_props(job, pub)}
     (pub / "props.json").write_text(json.dumps(props, ensure_ascii=False, indent=2), encoding="utf-8")
     return proj
+
+
+def _branding_props(job: Path, pub: Path) -> dict | None:
+    """job.json → branding cho Remotion: chép logo và outro.wav vào public/ (tên ASCII cố định)."""
+    from vremake import branding
+    jj = job / "job.json"
+    b = branding.of_job(json.loads(jj.read_text(encoding="utf-8"))) if jj.exists() else None
+    for old in list(pub.glob("logo.*")) + [pub / "outro.wav"]:
+        old.unlink(missing_ok=True)
+    if b is None or not (b.get("logo") or b.get("intro") or b.get("outro")):
+        return None
+    out = {"channel": b.get("channel"), "logo": None, "intro": b.get("intro"), "outro": None}
+    if b.get("logo"):
+        src = Path(b["logo"]["path"])
+        if not src.exists():
+            raise FileNotFoundError(f"Không thấy logo: {src} (sửa bằng vremake_cli.py brief)")
+        name = "logo" + src.suffix.lower()
+        shutil.copy2(src, pub / name)
+        out["logo"] = {**b["logo"], "path": name}
+    if b.get("outro"):
+        ot = dict(b["outro"])
+        wav = job / "outro.wav"
+        if ot.get("voice"):
+            if not wav.exists():
+                raise FileNotFoundError("Outro cần đọc thành tiếng nhưng chưa có outro.wav — chạy narrate.py --job JOB "
+                                        "--outro-only")
+            shutil.copy2(wav, pub / "outro.wav")
+            ot["audio"] = "outro.wav"
+        else:
+            ot["audio"] = None
+        out["outro"] = ot
+    return out
 
 
 def main() -> int:

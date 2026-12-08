@@ -3,6 +3,7 @@ import { AbsoluteFill, useVideoConfig } from 'remotion';
 import { loadFont } from '@remotion/google-fonts/BeVietnamPro';
 import { loadFont as loadMono } from '@remotion/google-fonts/JetBrainsMono';
 import { DemoClock } from './_shim';
+import { useLogoInset } from '../Branding';
 import type { ShotProps } from '../types';
 
 const { fontFamily } = loadFont('normal', { weights: ['700', '800'], subsets: ['vietnamese', 'latin'] });
@@ -36,6 +37,7 @@ export type DemoStageProps = ShotProps & {
 export const DemoStage: React.FC<DemoStageProps> = ({ shot, width, height, demoFrames, headline, kicker,
   bg = '#0e1116', ink = '#f4f1ea', accent = '#ff8a3d', bandY = 0.5, zoom = 1, children }) => {
   const { fps } = useVideoConfig();
+  const inset = useLogoInset(); // logo góc trên → tiêu đề chừa chỗ bên đó
   const shotDemoFrames = (shot.end - shot.start) * 30;
   const speed = demoFrames ? Math.max(1, demoFrames / (shotDemoFrames * 0.85)) : 1;
   const landscape = width / height > 1.2;
@@ -54,7 +56,7 @@ export const DemoStage: React.FC<DemoStageProps> = ({ shot, width, height, demoF
     <AbsoluteFill style={{ background: bg, overflow: 'hidden' }}>
       {stage}
       {headline && (
-        <div style={{ position: 'absolute', left: width * 0.08, right: width * 0.08, top: height * 0.075,
+        <div style={{ position: 'absolute', left: Math.max(width * 0.08, inset.left), right: Math.max(width * 0.08, inset.right), top: height * 0.075,
           maxHeight: Math.max(0, top - height * 0.09), fontFamily, color: ink }}>
           {kicker && (
             <div style={{ fontSize: fs * 0.38, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase',

@@ -5,12 +5,14 @@ import { ClipShot } from './shots/ClipShot';
 import { Placeholder } from './shots/Placeholder';
 import { Subtitles } from './Subtitles';
 import { TransitionIn } from './transitions';
+import { Intro, LogoInsetContext, LogoOverlay, Outro, logoInset } from './Branding';
 import type { RemakeProps } from './types';
 
-export const Remake: React.FC<RemakeProps> = ({ shotlist, timing, audio, bgm, bgmVolume = 0.12, subtitles = true }) => {
+/** Phần nội dung: các cảnh + phụ đề + giọng đọc. Thời gian tính từ đầu phần này. */
+const Content: React.FC<RemakeProps> = ({ shotlist, timing, audio, subtitles = true }) => {
   const { fps, width, height } = useVideoConfig();
   return (
-    <AbsoluteFill style={{ background: '#0c0f14' }}>
+    <AbsoluteFill>
       {shotlist.shots.map((shot) => {
         const from = Math.round(shot.start * fps);
         const dur = Math.max(1, Math.round(shot.end * fps) - from);
@@ -28,6 +30,34 @@ export const Remake: React.FC<RemakeProps> = ({ shotlist, timing, audio, bgm, bg
       })}
       {subtitles && <Subtitles sentences={timing.sentences} />}
       <Audio src={staticFile(audio)} />
+    </AbsoluteFill>
+  );
+};
+
+export const Remake: React.FC<RemakeProps> = (props) => {
+  const { fps, width, height, durationInFrames } = useVideoConfig();
+  const { bgm, bgmVolume = 0.12, branding: b } = props;
+  const introF = Math.round((b?.intro?.seconds ?? 0) * fps);
+  const outroF = Math.round((b?.outro?.seconds ?? 0) * fps);
+  const contentF = Math.max(1, durationInFrames - introF - outroF);
+  return (
+    <AbsoluteFill style={{ background: '#0c0f14' }}>
+      {b && introF > 0 && (
+        <Sequence durationInFrames={introF} name="Intro">
+          <Intro b={b} seconds={b.intro!.seconds} />
+        </Sequence>
+      )}
+      <Sequence from={introF} durationInFrames={contentF} name="Nội dung">
+        <LogoInsetContext.Provider value={logoInset(b?.logo ?? null, width, height)}>
+          <Content {...props} />
+        </LogoInsetContext.Provider>
+        {b?.logo && <LogoOverlay logo={b.logo} />}
+      </Sequence>
+      {b && outroF > 0 && (
+        <Sequence from={introF + contentF} durationInFrames={outroF} name="Outro">
+          <Outro b={b} seconds={b.outro!.seconds} />
+        </Sequence>
+      )}
       {bgm && <Audio src={staticFile(bgm)} volume={bgmVolume} loop />}
     </AbsoluteFill>
   );

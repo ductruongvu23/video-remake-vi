@@ -21,13 +21,30 @@ Có mục `ERR` → làm theo dòng `→` (thường là chạy lại `ROOT/inst
 
 ## 1. Tạo job
 
-Hỏi người dùng (chỉ khi họ chưa nói) tỉ lệ khung: `9:16` (mặc định, TikTok/Reels/Shorts), `16:9` hoặc `1:1`.
+Trước khi tạo job, hỏi người dùng **một lần, gộp trong một tin nhắn** (bỏ câu họ đã trả lời trong yêu cầu; có công cụ
+hỏi dạng lựa chọn thì dùng):
+
+1. Tỉ lệ khung: `9:16` (mặc định, TikTok/Reels/Shorts), `16:9` hoặc `1:1`; có nhạc nền không.
+2. Tên kênh (hiện ở intro/outro).
+3. Chèn logo không? → file ảnh (PNG nền trong suốt đẹp nhất), góc (trên-phải mặc định / trên-trái / dưới-phải /
+   dưới-trái), cỡ (mặc định 12% cạnh ngắn). Logo hiện suốt phần nội dung, không hiện ở intro/outro góc.
+4. Intro đầu video không? → mấy giây (1–6, gợi ý 2–3) và tiêu đề (mặc định tên kênh).
+5. Outro cuối video kêu gọi theo dõi không? → mấy giây (2–10, gợi ý 4–5), câu kêu gọi, có đọc thành tiếng không
+   (mặc định có, cùng giọng và tốc độ).
+
+Không tự bịa tên kênh, logo hay câu kêu gọi. Người dùng không muốn gì → `--no-branding`.
 
 ```
 PY ROOT/scripts/vremake_cli.py init "ĐƯỜNG/DẪN/VIDEO.mp4" --aspect 9:16 [--voice "Hải Đăng"] [--tempo 1.12] [--bgm NHẠC.mp3] [--jobs-dir THƯ_MỤC]
+    [--channel "TÊN KÊNH"] [--logo ẢNH.png --logo-pos top-right --logo-size 0.12 --logo-opacity 0.9]
+    [--intro 2.5 --intro-title "TIÊU ĐỀ"] [--outro 5 --outro-text "Theo dõi kênh … để xem thêm nhé!" --no-outro-voice]
+    | --no-branding
 ```
 
-In ra `JOB=...`. Tempo chỉ nhận 1.10–1.15. Mặc định job nằm trong `./job/<tên-video>/` của thư mục làm việc hiện tại.
+In ra `JOB=...` và `YÊU CẦU KÊNH: …`. Tempo chỉ nhận 1.10–1.15. Mặc định job nằm trong `./job/<tên-video>/` của thư mục
+làm việc hiện tại. Chưa hỏi lúc init → `status` báo `BƯỚC TIẾP: brief` kèm danh sách câu hỏi; ghi câu trả lời bằng
+`vremake_cli.py brief --job JOB [các cờ như trên] | --none`. Đổi ý giữa chừng cũng dùng `brief` (rồi chạy lại
+`new_project.py` và render). Thời gian trong shotlist/timing luôn tính từ đầu phần nội dung; intro tự đẩy lùi.
 
 ## 2. Vòng lặp
 
@@ -43,7 +60,8 @@ PY ROOT/scripts/vremake_cli.py status --job JOB
 |---|---|
 | transcribe | `ROOT/skills/transcribe/SKILL.md` |
 | ideas, rewrite, fidelity | `ROOT/skills/faithful-rewrite/SKILL.md` |
-| narrate | `ROOT/skills/narrate/SKILL.md` |
+| brief | mục 1 ở trên |
+| narrate, outro-voice | `ROOT/skills/narrate/SKILL.md` |
 | shotlist, render, review | `ROOT/skills/compose/SKILL.md` |
 
 Job dừng giữa chừng → chạy lại `status`, nó tiếp từ bước dang dở. Ở bước `shotlist` và `render`, `status` in thêm

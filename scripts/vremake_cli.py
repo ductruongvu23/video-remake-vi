@@ -1,6 +1,10 @@
 """Điều phối job video-remake-vi.
 
     vremake_cli.py init VIDEO [--aspect 9:16|16:9|1:1] [--voice "Hải Đăng"] [--tempo 1.12] [--bgm PATH] [--jobs-dir DIR]
+                              [--channel TÊN] [--logo ẢNH --logo-pos top-right --logo-size 0.12]
+                              [--intro GIÂY --intro-title CHỮ] [--outro GIÂY --outro-text CHỮ --no-outro-voice]
+                              [--no-branding]
+    vremake_cli.py brief --job JOB [các tuỳ chọn logo/intro/outro như trên | --none]   # ghi/sửa yêu cầu kênh
     vremake_cli.py status --job JOB        # bước tiếp theo + skill con + lệnh
     vremake_cli.py done --job JOB --step ideas|rewrite|shotlist   # kiểm & đánh dấu bước agent tự làm
     vremake_cli.py report --job JOB        # sau render: report.md + khung rà soát, đánh dấu render xong
@@ -17,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_fidelity_static import parse_script  # noqa: E402
 from new_project import ascii_name  # noqa: E402
-from vremake import config, schemas, state  # noqa: E402
+from vremake import branding, config, schemas, state  # noqa: E402
 
 ASPECTS = ["9:16", "16:9", "1:1"]
 ROOT = config.PACKAGE_DIR
@@ -57,8 +61,64 @@ def cmd_init(a) -> int:
     job.mkdir(parents=True, exist_ok=True)
     data = {"video": str(video), "aspect": a.aspect, "voice": a.voice, "tempo": tempo,
             "bgm": str(Path(a.bgm).resolve()) if a.bgm else None}
+    if a.no_branding or _branding_given(a):
+        try:
+            data["branding"] = _branding_from_args(a)
+        except branding.BrandingError as e:
+            print(str(e), file=sys.stderr)
+            return 2
     (job / "job.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"JOB={job}")
+    print(f"YÊU CẦU KÊNH: {branding.summary(branding.of_job(data))}")
+    return 0
+
+
+def _branding_given(a) -> bool:
+    return any(getattr(a, k, None) for k in ("channel", "logo", "intro", "outro"))
+
+
+def _branding_from_args(a) -> dict:
+    if getattr(a, "no_branding", False) or getattr(a, "none", False):
+        return branding.build()
+    return branding.build(channel=a.channel, logo=a.logo, logo_pos=a.logo_pos, logo_size=a.logo_size,
+                          logo_opacity=a.logo_opacity, intro=a.intro, intro_title=a.intro_title,
+                          outro=a.outro, outro_text=a.outro_text, outro_voice=not a.no_outro_voice)
+
+
+BRIEF_QUESTIONS = """Hỏi người dùng MỘT LẦN, gộp trong một tin nhắn (bỏ câu họ đã trả lời trong yêu cầu):
+  1. Tên kênh (hiện ở intro/outro)?
+  2. Chèn logo không? → đường dẫn ảnh (PNG nền trong suốt là đẹp nhất), góc: trên-phải (mặc định) / trên-trái /
+     dưới-phải / dưới-trái, cỡ (mặc định 12% chiều ngang). Logo hiện suốt phần nội dung.
+  3. Intro đầu video không? → mấy giây (1–6, gợi ý 2–3), tiêu đề hiện ở intro (mặc định: tên kênh).
+  4. Outro cuối video kêu gọi theo dõi không? → mấy giây (2–10, gợi ý 4–5), câu kêu gọi (vd. "Theo dõi kênh … để
+     xem thêm"), có đọc thành tiếng không (mặc định có, cùng giọng đọc).
+  5. (nếu chưa nói) tỉ lệ khung, nhạc nền.
+Người dùng không muốn gì → ghi `--none`. Không tự bịa tên kênh, câu kêu gọi hay logo."""
+
+
+def cmd_brief(a) -> int:
+    job = Path(a.job).resolve()
+    p = job / "job.json"
+    if not p.exists():
+        print(f"Chưa có job: {p} — chạy init trước.", file=sys.stderr)
+        return 2
+    jd = json.loads(p.read_text(encoding="utf-8"))
+    if not (a.none or _branding_given(a)):
+        print(f"YÊU CẦU KÊNH hiện tại: {branding.summary(branding.of_job(jd))}\n\n{BRIEF_QUESTIONS}")
+        return 0
+    try:
+        new = _branding_from_args(a)
+    except branding.BrandingError as e:
+        print(str(e), file=sys.stderr)
+        return 2
+    old = jd.get("branding") or {}
+    jd["branding"] = new
+    p.write_text(json.dumps(jd, ensure_ascii=False, indent=2), encoding="utf-8")
+    if (old.get("outro") or {}) != (new.get("outro") or {}):
+        (job / "outro.wav").unlink(missing_ok=True)  # câu kêu gọi đổi → đọc lại
+    print(f"OK yêu cầu kênh: {branding.summary(new)}")
+    if (job / "remotion" / "public" / "props.json").exists():
+        print("Dự án Remotion đã có → chạy lại new_project.py rồi render lại để áp dụng.")
     return 0
 
 
@@ -157,9 +217,23 @@ def cmd_status(a) -> int:
             print(f'LỆNH: {py} "{ROOT / "scripts/run_review.py"}" --job {j} [--has-subagent]'
                   f'  (subagent: --print-prompt → giao nguyên văn → --from-file FILE)')
         return 0
+    br = branding.of_job(jd)
+    if br is None:
+        print(f"BƯỚC TIẾP: brief (hỏi yêu cầu logo / intro / outro)\nSKILL: {(ROOT / 'SKILL.md').as_posix()} (mục 1)")
+        print(BRIEF_QUESTIONS)
+        print(f'LỆNH: {py} "{ROOT / "scripts/vremake_cli.py"}" brief --job {j} [--channel TÊN] [--logo ẢNH '
+              f'--logo-pos top-right] [--intro 2.5 --intro-title CHỮ] [--outro 5 --outro-text CHỮ] | --none')
+        return 0
+    ot = br.get("outro")
+    if step in ("shotlist", "render") and ot and ot.get("voice") and not (job / "outro.wav").exists():
+        print(f"BƯỚC TIẾP: outro-voice (đọc câu kêu gọi cuối video)\nSKILL: {(ROOT / 'skills/narrate/SKILL.md').as_posix()}")
+        print(f'LỆNH: {py} "{ROOT / "scripts/narrate.py"}" --job {j} --outro-only --voice "{jd.get("voice", "Hải Đăng")}"'
+              f' --tempo {jd.get("tempo", 1.12)}')
+        return 0
     skill_rel, _, note = SKILL_OF[step].partition(" ")
     print(f"BƯỚC TIẾP: {step}\nSKILL: {(ROOT / skill_rel).as_posix()} {note}".rstrip())
     print(f"LỆNH: {_command(step, job, jd)}")
+    print(f"YÊU CẦU KÊNH: {branding.summary(br)}")
     if step == "shotlist":
         print("TIẾN ĐỘ (làm tiếp từ mục đầu tiên chưa [x]):")
         for r in compose_progress(job):
@@ -244,12 +318,23 @@ def cmd_report(a) -> int:
     sl = json.loads((job / "shotlist.json").read_text(encoding="utf-8"))
     chk = json.loads((job / "shots_check.json").read_text(encoding="utf-8"))
     info = _probe(ff, final)
+    br = branding.of_job(jd)
+    off = branding.intro_seconds(br)
     rev = job / "review"
     rev.mkdir(exist_ok=True)
+    for old in rev.glob("*.jpg"):
+        old.unlink()
+
+    def grab(t: float, name: str) -> None:
+        subprocess.run([ff, "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{t:.3f}", "-i", str(final),
+                        "-frames:v", "1", str(rev / f"{name}.jpg")], capture_output=True)
+
     for s in sl["shots"]:
-        mid = (s["start"] + s["end"]) / 2
-        subprocess.run([ff, "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{mid:.3f}", "-i", str(final),
-                        "-frames:v", "1", str(rev / f"{s['id']}.jpg")], capture_output=True)
+        grab(off + (s["start"] + s["end"]) / 2, s["id"])  # thời gian cảnh tính từ đầu phần nội dung
+    if off:
+        grab(off * 0.7, "INTRO")
+    if branding.outro_seconds(br):
+        grab(info.get("duration", 0) - branding.outro_seconds(br) * 0.3, "OUTRO")
     rows = "\n".join(f"| {s['id']} | {s['start']:.2f}–{s['end']:.2f} | {', '.join(s['idea_ids'])} | "
                      f"{s['card'] or 'quay màn hình'} | {s['style_key'] or s.get('clip') or ''} | {s['transition_in']} |"
                      for s in sl["shots"])
@@ -266,6 +351,7 @@ def cmd_report(a) -> int:
 | Video | {info.get('video', '?')} · {info.get('duration', 0):.2f} s |
 | Âm thanh | {info.get('audio', '?')} · {info.get('lufs', '?')} LUFS · đỉnh {info.get('peak', '?')} dBFS |
 | Bản không nhạc | {'final-nobgm.mp4' if (job / 'final-nobgm.mp4').exists() else 'không có BGM'} |
+| Nhận diện kênh | {branding.summary(br)} |
 
 ## Cảnh
 
@@ -273,7 +359,8 @@ def cmd_report(a) -> int:
 |---|---|---|---|---|---|
 {rows}
 
-Khung giữa mỗi cảnh: `review/<cảnh>.jpg`.
+Khung giữa mỗi cảnh: `review/<cảnh>.jpg` (thời gian cảnh tính từ đầu phần nội dung{f'; intro lùi mọi cảnh {off} s' if off else ''}).
+{'Intro: `review/INTRO.jpg`. ' if off else ''}{'Outro: `review/OUTRO.jpg`.' if branding.outro_seconds(br) else ''}
 
 ## Rà soát độc lập
 
@@ -296,12 +383,31 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--aspect", choices=ASPECTS, default="9:16")
     p.add_argument("--voice", default="Hải Đăng"); p.add_argument("--tempo", type=float, default=1.12)
     p.add_argument("--bgm"); p.add_argument("--jobs-dir", default="job")
+    _branding_args(p)
+    p.add_argument("--no-branding", action="store_true", help="người dùng không muốn logo/intro/outro")
+    p = sub.add_parser("brief"); p.add_argument("--job", required=True)
+    _branding_args(p)
+    p.add_argument("--none", action="store_true", help="không logo, không intro, không outro")
     p = sub.add_parser("status"); p.add_argument("--job", required=True)
     p = sub.add_parser("done"); p.add_argument("--job", required=True)
     p.add_argument("--step", required=True, choices=["ideas", "rewrite", "shotlist"])
     p = sub.add_parser("report"); p.add_argument("--job", required=True)
     a = ap.parse_args(argv)
-    return {"init": cmd_init, "status": cmd_status, "done": cmd_done, "report": cmd_report}[a.cmd](a)
+    return {"init": cmd_init, "brief": cmd_brief, "status": cmd_status, "done": cmd_done,
+            "report": cmd_report}[a.cmd](a)
+
+
+def _branding_args(p) -> None:
+    p.add_argument("--channel", help="tên kênh (hiện ở intro/outro)")
+    p.add_argument("--logo", help="ảnh logo (PNG nền trong suốt là đẹp nhất)")
+    p.add_argument("--logo-pos", default="top-right", choices=list(branding.POSITIONS))
+    p.add_argument("--logo-size", type=float, default=0.12, help="tỉ lệ chiều ngang khung (0.05–0.3)")
+    p.add_argument("--logo-opacity", type=float, default=0.9)
+    p.add_argument("--intro", type=float, help="độ dài intro, giây (1–6)")
+    p.add_argument("--intro-title", help="chữ lớn ở intro (mặc định: tên kênh)")
+    p.add_argument("--outro", type=float, help="độ dài outro kêu gọi theo dõi, giây (2–10)")
+    p.add_argument("--outro-text", help="câu kêu gọi, vd. 'Theo dõi kênh … để xem thêm'")
+    p.add_argument("--no-outro-voice", action="store_true", help="outro chỉ hiện chữ, không đọc")
 
 
 if __name__ == "__main__":

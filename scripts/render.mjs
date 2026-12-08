@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Render video cuối của một job (sau new_project.py).
 //   node scripts/render.mjs --job JOB                 → JOB/final.mp4 (+ JOB/final-nobgm.mp4 nếu có BGM)
-//   node scripts/render.mjs still --job JOB --at 12.5 --out frame.png   → ảnh tĩnh tại giây 12.5
+//   node scripts/render.mjs still --job JOB --at 12.5 --out frame.png   → ảnh tĩnh tại giây 12.5 của shotlist
+//     (có intro thì tự cộng độ dài intro; thêm --abs để dùng giây tuyệt đối, vd. chụp intro/outro)
 // Từ chối render bản giao khi check_shots.py chưa đạt hoặc còn cảnh chưa cài (Placeholder).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -44,6 +45,9 @@ function run(args) {
 if (mode === 'still') {
   // --at 3.5            → một ảnh (--out tuỳ chọn)
   // --at 1,4.2,9 [--prefix raw]  → nhiều ảnh trong JOB/stills/, chỉ đóng gói (bundle) một lần
+  // --at tính theo thời gian của shotlist (từ đầu phần nội dung); có intro thì tự cộng độ dài intro.
+  // --abs: --at là giây tuyệt đối của video (để chụp chính intro/outro).
+  const off = flag('abs') ? 0 : Number(props.branding?.intro?.seconds ?? 0);
   const ats = String(arg('at', '0')).split(',').map(Number);
   const { createRequire } = await import('node:module');
   const req = createRequire(path.join(nm, 'package.json'));
@@ -57,7 +61,7 @@ if (mode === 'still') {
     const out = ats.length === 1 && arg('out') ? path.resolve(arg('out'))
       : path.join(job, 'stills', `${arg('prefix', 't')}-${at.toFixed(2)}.png`);
     fs.mkdirSync(path.dirname(out), { recursive: true });
-    const frame = Math.min(comp.durationInFrames - 1, Math.round(at * comp.fps));
+    const frame = Math.min(comp.durationInFrames - 1, Math.round((at + off) * comp.fps));
     await renderStill({ composition: comp, serveUrl, output: out, frame, inputProps: props, puppeteerInstance });
     console.log(`OK ảnh tĩnh: ${out}`);
   }

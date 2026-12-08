@@ -1,12 +1,15 @@
 """Đọc kịch bản bằng VieNeu-TTS V3 Turbo, tăng tốc 1.10–1.15, xuất mốc thời gian từng câu.
 
     python scripts/narrate.py --job JOB [--voice "Hải Đăng"] [--tempo 1.12] [--synth vieneu|fake]
+    python scripts/narrate.py --job JOB --outro-only        # chỉ đọc câu kêu gọi của outro
 
-Ghi JOB/narration.wav (48 kHz mono, −14 LUFS) và JOB/timing.json.
+Ghi JOB/narration.wav (48 kHz mono, −14 LUFS) và JOB/timing.json; nếu job có outro đọc thành tiếng thì thêm
+JOB/outro.wav (câu kêu gọi trong job.json → branding.outro, cùng giọng và tốc độ).
 """
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -183,7 +186,50 @@ def run(job: Path, voice: str, tempo: float, synth_kind: str, normalize: bool = 
     out = {"normalize": normalize, "tempo": tempo, "voice": voice if synth_kind != "fake" else "fake", "sample_rate": sr, "sentences": timing}
     schemas.dump(out, job / "timing.json", "timing")
     state.mark_done(job, "narrate", [job / "script.vi.md"], [job / "narration.wav", job / "timing.json"])
+    run_outro(job, voice, tempo, synth_kind, synth=(synth, sr))
     return out
+
+
+def _outro_cfg(job: Path) -> dict | None:
+    jj = job / "job.json"
+    if not jj.exists():
+        return None
+    from vremake import branding
+    b = branding.of_job(json.loads(jj.read_text(encoding="utf-8")))
+    ot = (b or {}).get("outro")
+    return ot if ot and ot.get("voice") and ot.get("text") else None
+
+
+def run_outro(job: Path, voice: str, tempo: float, synth_kind: str, synth=None) -> Path | None:
+    """Đọc câu kêu gọi của outro (job.json → branding.outro) thành JOB/outro.wav. Không đụng timing.json:
+    câu này nằm ngoài kịch bản đã kiểm ý. Không cần outro có tiếng → xoá outro.wav cũ (nếu có), trả None."""
+    ot = _outro_cfg(job)
+    dst = job / "outro.wav"
+    if ot is None:
+        dst.unlink(missing_ok=True)
+        return None
+    tempo = validate_tempo(tempo)
+    if synth is None:
+        if synth_kind == "fake":
+            synth = (fake_synth(48000), 48000)
+        else:
+            synth = vieneu_synth(voice)
+    fn, sr = synth
+    ff = config.ffmpeg()
+    pieces = []
+    for c in chunk(ot["text"]):
+        pieces.append(trim_silence(fn(c), sr))
+        pieces.append(np.zeros(int(GAP_CHUNK * sr), np.float32))
+    a = apply_tempo(np.concatenate(pieces[:-1]), sr, tempo, ff)
+    a = loudnorm(a, sr, ff)
+    sf.write(dst, a, sr, subtype="PCM_16")
+    dur = len(a) / sr
+    room = float(ot["seconds"]) - 0.4
+    if dur > room:
+        print(f"CẢNH BÁO: câu outro đọc mất {dur:.1f}s > outro {ot['seconds']}s — rút gọn câu hoặc tăng --outro "
+              f"(vremake_cli.py brief).", file=sys.stderr)
+    print(f"OK outro.wav {dur:.1f}s: {ot['text']}")
+    return dst
 
 
 def main() -> int:
@@ -194,8 +240,19 @@ def main() -> int:
     ap.add_argument("--synth", choices=["vieneu", "fake"], default="vieneu")
     ap.add_argument("--normalize", action="store_true",
                     help="chuyển số/công thức/ký hiệu sang chữ trước khi đọc (mặc định: đọc nguyên văn)")
+    ap.add_argument("--outro-only", action="store_true",
+                    help="chỉ đọc câu kêu gọi của outro (job.json → branding.outro) thành outro.wav")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
+    if a.outro_only:
+        try:
+            p = run_outro(a.job.resolve(), a.voice, a.tempo, a.synth)
+        except ValueError as e:
+            print(str(e), file=sys.stderr)
+            return 2
+        if p is None:
+            print("Job không có outro đọc thành tiếng — không cần outro.wav.")
+        return 0
     try:
         out = run(a.job, a.voice, a.tempo, a.synth, a.normalize)
     except ValueError as e:
