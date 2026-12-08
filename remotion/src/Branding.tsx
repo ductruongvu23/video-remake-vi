@@ -48,39 +48,122 @@ export const LogoOverlay: React.FC<{ logo: LogoCfg }> = ({ logo }) => {
   );
 };
 
-/** Intro: logo bật lên, tên kênh và tiêu đề trượt vào, mờ dần ở 0,35 s cuối. */
+const ACCENT2 = '#3aa8ff';
+const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+/** Số giả ngẫu nhiên cố định theo chỉ số (render ổn định giữa các khung). */
+const rnd = (i: number) => {
+  const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+/**
+ * Intro ngắn kiểu "logo reveal" (đẹp nhất 1,8–2,5 s):
+ * nền loé sáng → hai vòng sáng xanh/cam vẽ vòng quanh tâm → logo bật ra có quầng sáng, vệt sáng quét qua logo →
+ * hạt vuông bắn ra → chữ hiện từng ký tự → phóng nhanh và tắt dần vào nội dung.
+ */
 export const Intro: React.FC<{ b: Branding; seconds: number }> = ({ b, seconds }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const short = Math.min(width, height);
-  const pop = spring({ frame, fps, config: { damping: 14, stiffness: 140 } });
-  const rise = (d: number) => interpolate(frame, [d * fps, (d + 0.45) * fps], [0, 1],
-    { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic) });
-  const out = interpolate(frame, [(seconds - 0.35) * fps, seconds * fps], [1, 0],
-    { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const t = frame / fps;
+  const k = Math.min(1, seconds / 2); // intro ngắn hơn 2 s → co mọi mốc theo tỉ lệ
+  const at = (s: number) => s * k;
+
   const title = b.intro?.title || b.channel || '';
   const sub = b.intro?.title && b.channel ? b.channel : null;
-  const line = interpolate(frame, [0.25 * fps, 0.9 * fps], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const logoBoxPx = short * 0.36;
+  const R = logoBoxPx * 0.66; // bán kính vòng sáng
+
+  const flash = interpolate(t, [0, at(0.1), at(0.4)], [0, 0.9, 0], clamp);
+  const pop = spring({ frame: frame - at(0.12) * fps, fps, config: { damping: 11, stiffness: 170, mass: 0.8 } });
+  const ringDraw = interpolate(t, [at(0.05), at(0.75)], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
+  const spin = t * 140;
+  const sweep = interpolate(t, [at(0.55), at(1.05)], [-60, 160], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  const glow = interpolate(t, [at(0.2), at(0.6), seconds], [0, 1, 0.7], clamp);
+  const outT = interpolate(t, [seconds - 0.3, seconds], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
+  const zoom = 1 + 0.04 * (t / seconds) + 0.18 * outT;
+
+  const circ = 2 * Math.PI * R;
+  const ring = (color: string, r: number, from: number, dir: number, w: number) => (
+    <circle cx={0} cy={0} r={r} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round"
+      strokeDasharray={`${circ * 0.42 * ringDraw} ${circ}`}
+      transform={`rotate(${from + dir * spin})`}
+      style={{ filter: `drop-shadow(0 0 ${short * 0.012}px ${color})` }} />
+  );
+
+  const N = 22;
+  const burst = interpolate(t, [at(0.3), at(1.3)], [0, 1], { ...clamp, easing: Easing.out(Easing.quad) });
+  const letters = [...title];
+
   return (
-    <AbsoluteFill style={{ background: `radial-gradient(circle at 50% 42%, #1b2230 0%, ${BG} 62%)`, opacity: out,
-      alignItems: 'center', justifyContent: 'center', fontFamily: SUB_FONT, color: INK }}>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: short * 0.035,
-        maxWidth: width * 0.84, textAlign: 'center' }}>
-        {b.logo && (
-          <div style={{ transform: `scale(${0.6 + 0.4 * pop})`, opacity: pop }}>
-            <LogoImg src={b.logo.path} box={short * 0.26} />
+    <AbsoluteFill style={{ background: `radial-gradient(circle at 50% 44%, #13233d 0%, #0a0f1a 55%, #05070c 100%)`,
+      opacity: 1 - outT, overflow: 'hidden', fontFamily: SUB_FONT, color: INK }}>
+      {/* lưới mờ chạy chậm */}
+      <AbsoluteFill style={{ opacity: 0.18,
+        backgroundImage: `linear-gradient(${ACCENT2}22 1px, transparent 1px), linear-gradient(90deg, ${ACCENT2}22 1px, transparent 1px)`,
+        backgroundSize: `${short * 0.06}px ${short * 0.06}px`, backgroundPosition: `0 ${t * short * 0.03}px`,
+        maskImage: 'radial-gradient(circle at 50% 44%, black 0%, transparent 65%)',
+        WebkitMaskImage: 'radial-gradient(circle at 50% 44%, black 0%, transparent 65%)' }} />
+      <AbsoluteFill style={{ transform: `scale(${zoom})`, alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center',
+          gap: short * 0.045, maxWidth: width * 0.86, textAlign: 'center' }}>
+          <div style={{ position: 'relative', width: R * 2.4, height: R * 2.4, display: 'flex',
+            alignItems: 'center', justifyContent: 'center' }}>
+            {/* quầng sáng sau logo */}
+            <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', opacity: glow,
+              background: `radial-gradient(circle, ${ACCENT2}55 0%, ${ACCENT}22 40%, transparent 68%)` }} />
+            {/* hạt vuông bắn ra */}
+            {Array.from({ length: N }, (_, i) => {
+              const ang = (i / N) * Math.PI * 2 + rnd(i) * 0.5;
+              const dist = R * (0.9 + 1.1 * rnd(i + 50)) * burst;
+              const sz = short * (0.008 + 0.012 * rnd(i + 99));
+              const o = burst > 0 ? (1 - burst) * 0.95 : 0;
+              return <div key={i} style={{ position: 'absolute', left: '50%', top: '50%', width: sz, height: sz,
+                background: i % 3 === 0 ? ACCENT2 : ACCENT, opacity: o, borderRadius: sz * 0.2,
+                transform: `translate(-50%,-50%) translate(${Math.cos(ang) * dist}px, ${Math.sin(ang) * dist}px) rotate(${i * 37}deg)` }} />;
+            })}
+            <svg width={R * 2.4} height={R * 2.4} viewBox={`${-R * 1.2} ${-R * 1.2} ${R * 2.4} ${R * 2.4}`}
+              style={{ position: 'absolute', inset: 0, overflow: 'visible' }}>
+              {ring(ACCENT2, R, -90, 1, short * 0.008)}
+              {ring(ACCENT, R * 1.1, 90, -1, short * 0.006)}
+            </svg>
+            {b.logo ? (
+              <div style={{ position: 'relative', transform: `scale(${0.3 + 0.7 * pop}) rotate(${(1 - pop) * -25}deg)`,
+                opacity: Math.min(1, pop * 1.5), filter: `drop-shadow(0 0 ${short * 0.03 * glow}px ${ACCENT2}aa)` }}>
+                <LogoImg src={b.logo.path} box={logoBoxPx} />
+                {/* vệt sáng quét qua, cắt theo hình logo */}
+                <div style={{ position: 'absolute', inset: 0,
+                  background: `linear-gradient(105deg, transparent ${sweep - 18}%, rgba(255,255,255,0.75) ${sweep}%, transparent ${sweep + 18}%)`,
+                  maskImage: `url(${staticFile(b.logo.path)})`, WebkitMaskImage: `url(${staticFile(b.logo.path)})`,
+                  maskSize: 'contain', WebkitMaskSize: 'contain', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat',
+                  maskPosition: 'center', WebkitMaskPosition: 'center', mixBlendMode: 'screen' }} />
+              </div>
+            ) : null}
           </div>
-        )}
-        {title && (
-          <div style={{ fontSize: short * 0.075, fontWeight: 700, lineHeight: 1.15, letterSpacing: '-0.01em',
-            opacity: rise(0.2), transform: `translateY(${(1 - rise(0.2)) * 24}px)` }}>{title}</div>
-        )}
-        <div style={{ width: short * 0.22 * line, height: Math.max(4, short * 0.006), borderRadius: 4, background: ACCENT }} />
-        {sub && (
-          <div style={{ fontSize: short * 0.038, fontWeight: 600, color: ACCENT, letterSpacing: '0.06em',
-            textTransform: 'uppercase', opacity: rise(0.45) }}>{sub}</div>
-        )}
-      </div>
+          {title && (
+            <div style={{ fontSize: short * 0.08, fontWeight: 800, lineHeight: 1.12, letterSpacing: '0.02em',
+              marginTop: b.logo ? -R * 0.1 : 0 }}>
+              {letters.map((ch, i) => {
+                const p = interpolate(t, [at(0.5) + i * at(0.035), at(0.5) + i * at(0.035) + at(0.3)], [0, 1],
+                  { ...clamp, easing: Easing.out(Easing.back(1.6)) });
+                return <span key={i} style={{ display: 'inline-block', whiteSpace: 'pre', opacity: p,
+                  transform: `translateY(${(1 - p) * short * 0.04}px) scale(${0.7 + 0.3 * p})`,
+                  filter: `blur(${(1 - p) * 6}px)`,
+                  textShadow: `0 0 ${short * 0.02}px ${ACCENT2}88` }}>{ch}</span>;
+              })}
+            </div>
+          )}
+          <div style={{ width: short * 0.3 * interpolate(t, [at(0.75), at(1.15)], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) }),
+            height: Math.max(4, short * 0.006), borderRadius: 4,
+            background: `linear-gradient(90deg, ${ACCENT2}, ${ACCENT})`, marginTop: -short * 0.02 }} />
+          {sub && (
+            <div style={{ fontSize: short * 0.038, fontWeight: 600, color: ACCENT, letterSpacing: '0.08em',
+              textTransform: 'uppercase', opacity: interpolate(t, [at(0.9), at(1.2)], [0, 1], clamp) }}>{sub}</div>
+          )}
+        </div>
+      </AbsoluteFill>
+      <AbsoluteFill style={{ background: `radial-gradient(circle at 50% 44%, #ffffff 0%, ${ACCENT2}66 22%, transparent 50%)`,
+        opacity: flash + 0.5 * outT, mixBlendMode: 'screen', pointerEvents: 'none' }} />
     </AbsoluteFill>
   );
 };
