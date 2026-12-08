@@ -62,6 +62,9 @@ Chỉ dùng `kind: "playwright"` khi ý nói về một trang web/công cụ min
    ```
    node ROOT/scripts/record_playwright.mjs --script JOB/clips/<tên>.steps.json --out JOB/clips/<tên>.mp4 --size 1280x800
    ```
+   Mẹo: `goto` chờ trang `load` rồi chờ yên mạng tối đa 5 s (trang như GitHub không bao giờ yên mạng); phần tử bị ẩn
+   (bản desktop/mobile cùng có trong trang) → thêm ` >> visible=true` vào selector, hoặc chọn theo `href`. Muốn
+   giới thiệu chính dự án/repo → quay thẳng trang thật (README, file chính) thay vì vẽ lại bằng đồ hoạ.
 3. `JOB/clips/<tên>.actions.json` cho mốc từng thao tác. Khớp với lời đọc: trong component cảnh, dùng
    `<ClipShot startFrom={...}>` (hoặc tự viết cảnh từ thẻ ClipCard/PageCam của shotcraft) sao cho thao tác hiện ra đúng
    lúc câu tương ứng trong `timing.json` nhắc tới.
@@ -217,6 +220,13 @@ bằng ffmpeg không nén lại. Lần sau `render.mjs` tự so khoá từng đo
 nhận diện kênh) và **chỉ render lại đoạn đã đổi** — sửa 1 cảnh mất vài chục giây thay vì render cả video. `--only S12`
 ép render lại một đoạn; `--full` render cả video một lượt như cũ (dùng khi nghi ghép đoạn bị lỗi).
 
+Khoá mã của một cảnh = file cảnh + mọi file nó `import` (lần theo import tương đối, `scripts/seg_deps.mjs`). File
+chứa **nhiều cảnh** (`export const S01 …`, `export const S02 …`) vẫn tách được: chỉ khối của đúng cảnh đó và phần chung
+của file (import, hàm phụ không export) được tính → sửa S07 không render lại S01–S06 cùng file. Helper dùng chung giữa
+các cảnh (vd. `shots/kit.tsx`) chỉ làm render lại **các cảnh import nó**. File khung (Remake, Branding, Subtitles,
+transitions, types — lần từ `src/index.ts`, không qua `shots/index.ts`) đổi thì mọi đoạn render lại; đăng ký thêm cảnh ở
+`shots/index.ts` không làm đoạn cũ render lại. Muốn tối đa phần dùng lại: helper dùng chung đặt file riêng, sửa ít.
+
 **Chạy render ở tiền cảnh, đợi xong** (đặt timeout của lệnh ≥ 20 phút). Lệnh chỉ in một dòng tóm tắt; tiến độ ở
 `JOB/render.log`. Không chạy nền rồi hỏi tiến độ nhiều lần — mỗi lần hỏi là một lượt đọc lại cả ngữ cảnh.
 
@@ -235,6 +245,26 @@ không lộ thương hiệu mẫu, hình khớp lời, không lặp thẻ, bố 
   render lại đoạn đổi), `report`, rồi `run_review.py`: từ vòng 2 script **chỉ đưa các đoạn đã đổi** cho người rà, kèm lỗi
   cũ của chúng, và giữ nguyên kết quả của các cảnh không đổi (`--full` để rà lại toàn bộ). Tối đa 3 vòng; vẫn còn lỗi
   nặng thì báo người dùng kèm danh sách lỗi. Góp ý "nhẹ" ghi trong báo cáo, không bắt buộc sửa.
+
+## 8. Thêm nội dung vào video đã xong (không render lại cả video)
+
+Thêm câu vào `script.vi.md` rồi đọc lại → mốc mọi câu đổi → mọi đoạn render lại (~15–25 phút). Thay vào đó dựng một
+**phần thêm** độc lập rồi chèn vào `final.mp4` tại ranh giới một cảnh:
+
+```
+PY ROOT/scripts/addon.py init   --job JOB --name cach-dung --after S15     # JOB/addons/cach-dung/ + script.vi.md mẫu
+#   viết JOB/addons/cach-dung/script.vi.md: [I17] …, [I18] … (mã ý tiếp số sau ý cuối của video)
+PY ROOT/scripts/narrate.py      --job JOB/addons/cach-dung                  # đọc riêng, cùng giọng và tốc độ
+PY ROOT/scripts/addon.py props  --job JOB --name cach-dung --shots S17,S18 [--transitions zoom-in,wipe-right]
+#   viết JOB/remotion/src/shots/S17.tsx, S18.tsx như cảnh thường, đăng ký ở shots/index.ts
+PY ROOT/scripts/addon.py render --job JOB --name cach-dung --sheet          # clip.mp4 + bảng gộp ảnh để tự kiểm
+PY ROOT/scripts/addon.py splice --job JOB                                   # chèn mọi phần thêm vào final.mp4
+```
+
+- Một cảnh mỗi ý; ranh giới cảnh tự đặt giữa khoảng lặng. Phần thêm có phụ đề và logo góc như video chính, không intro/outro.
+- `splice` giữ bản gốc ở `final-base.mp4` và luôn chèn từ đó → chạy lại không chèn trùng. Render lại video chính
+  (`render.mjs` ghi đè `final.mp4`) → chạy lại `splice`. Hình mã hoá lại một lượt khi ghép (~1 phút).
+- Rà soát phần thêm: cho phiên rà độc lập xem `addons/<tên>/sheet-*.jpg` cùng lời trong `addons/<tên>/script.vi.md`.
 
 ## Tiết kiệm token (áp dụng suốt bước dựng)
 

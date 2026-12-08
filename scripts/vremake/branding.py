@@ -5,7 +5,7 @@ Lưu trong JOB/job.json, khoá "branding":
     {"asked": true,                       # đã hỏi người dùng (kể cả khi họ không muốn gì)
      "channel": "Tên kênh" | null,
      "logo":  {"path": "...png", "position": "top-right", "size": 0.12, "opacity": 0.9} | null,
-     "intro": {"seconds": 2.5, "title": "..." | null} | null,
+     "intro": {"seconds": 2.5, "title": "..." | null, "sound": true} | null,   # sound: tiếng intro tự sinh
      "outro": {"seconds": 5.0, "text": "Theo dõi kênh ... để xem thêm", "voice": true} | null}
 
 Thời gian trong shotlist.json / timing.json luôn tính từ đầu PHẦN NỘI DUNG; intro đẩy mọi thứ lùi `intro.seconds`.
@@ -36,8 +36,8 @@ def _rng(v: float, lo_hi: tuple[float, float], what: str) -> float:
 
 def build(*, channel: str | None = None, logo: str | None = None, logo_pos: str = "top-right",
           logo_size: float = 0.12, logo_opacity: float = 0.9, intro: float | None = None,
-          intro_title: str | None = None, outro: float | None = None, outro_text: str | None = None,
-          outro_voice: bool = True) -> dict:
+          intro_title: str | None = None, intro_sound: bool = True, outro: float | None = None,
+          outro_text: str | None = None, outro_voice: bool = True) -> dict:
     """Tạo khối branding từ tham số dòng lệnh; kiểm tra file logo và khoảng giá trị."""
     b: dict = {"asked": True, "channel": (channel or "").strip() or None, "logo": None, "intro": None, "outro": None}
     if logo:
@@ -53,7 +53,7 @@ def build(*, channel: str | None = None, logo: str | None = None, logo_pos: str 
                      "opacity": _rng(logo_opacity, (0.2, 1.0), "Độ đậm logo")}
     if intro:
         b["intro"] = {"seconds": _rng(intro, INTRO_RANGE, "Intro (giây)"),
-                      "title": (intro_title or "").strip() or None}
+                      "title": (intro_title or "").strip() or None, "sound": bool(intro_sound)}
     if outro:
         b["outro"] = {"seconds": _rng(outro, OUTRO_RANGE, "Outro (giây)"),
                       "text": (outro_text or "").strip() or DEFAULT_OUTRO, "voice": bool(outro_voice)}
@@ -83,7 +83,7 @@ def summary(b: dict | None) -> str:
     lg = b.get("logo")
     parts.append(f"logo {Path(lg['path']).name} ({lg['position']}, {int(lg['size'] * 100)}% ngang)" if lg else "không logo")
     it = b.get("intro")
-    parts.append(f"intro {it['seconds']} s" if it else "không intro")
+    parts.append((f"intro {it['seconds']} s" + ("" if it.get("sound", True) else " (không tiếng)")) if it else "không intro")
     ot = b.get("outro")
     parts.append(f"outro {ot['seconds']} s «{ot['text']}»{' (có đọc)' if ot['voice'] else ''}" if ot else "không outro")
     return " · ".join(parts)

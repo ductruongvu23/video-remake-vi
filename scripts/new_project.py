@@ -88,7 +88,7 @@ def build(job: Path, bgm: Path | None = None, link_node_modules: bool = True) ->
 
 
 def _branding_props(job: Path, pub: Path) -> dict | None:
-    """job.json → branding cho Remotion: chép logo và outro.wav vào public/ (tên ASCII cố định)."""
+    """job.json → branding cho Remotion: chép logo, outro.wav và tiếng intro vào public/ (tên ASCII cố định)."""
     from vremake import branding
     jj = job / "job.json"
     b = branding.of_job(json.loads(jj.read_text(encoding="utf-8"))) if jj.exists() else None
@@ -96,7 +96,18 @@ def _branding_props(job: Path, pub: Path) -> dict | None:
         old.unlink(missing_ok=True)
     if b is None or not (b.get("logo") or b.get("intro") or b.get("outro")):
         return None
-    out = {"channel": b.get("channel"), "logo": None, "intro": b.get("intro"), "outro": None}
+    out = {"channel": b.get("channel"), "logo": None, "intro": None, "outro": None}
+    sfx = pub / "intro_sfx.wav"
+    if b.get("intro"):
+        it = dict(b["intro"])
+        it["sfx"] = None
+        if it.get("sound", True):
+            from vremake import intro_sfx
+            intro_sfx.write(sfx, float(it["seconds"]))  # chỉ ghi khi đổi → không làm render lại tiếng
+            it["sfx"] = "intro_sfx.wav"
+        out["intro"] = it
+    if not (out["intro"] or {}).get("sfx"):
+        sfx.unlink(missing_ok=True)
     if b.get("logo"):
         src = Path(b["logo"]["path"])
         if not src.exists():

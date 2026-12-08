@@ -105,7 +105,7 @@ Trước khi làm, agent hỏi một lần về **nhận diện kênh** (câu n�
 |---|---|
 | Tên kênh | hiện ở intro và outro |
 | Chèn logo không? File ảnh, góc nào, cỡ bao nhiêu | góc trên-phải, 12% cạnh ngắn; hiện suốt phần nội dung |
-| Intro đầu video mấy giây, tiêu đề gì | 1–6 giây (gợi ý 2–3); tiêu đề mặc định là tên kênh |
+| Intro đầu video mấy giây, tiêu đề gì | 1–6 giây (gợi ý 2–3); tiêu đề mặc định là tên kênh; có sẵn tiếng tự sinh khớp hiệu ứng (`--no-intro-sound` để tắt) |
 | Outro kêu gọi theo dõi mấy giây, câu gì, có đọc thành tiếng không | 2–10 giây (gợi ý 4–5); đọc bằng cùng giọng |
 
 Có thể nói sẵn luôn, ví dụ:
@@ -138,9 +138,14 @@ Kết quả trong `job/<tên-video>/`:
 | `outro.wav` | Câu kêu gọi theo dõi ở outro (nếu chọn đọc thành tiếng) |
 | `shotlist.json`, `remotion/` | Kịch bản cảnh và dự án Remotion (mở bằng `npx remotion studio`) |
 | `segments/` | Các đoạn hình đã render (mỗi cảnh một đoạn) — để sửa cảnh nào chỉ render lại cảnh đó |
+| `addons/`, `final-base.mp4` | Phần thêm sau khi xong (nếu có) và bản `final.mp4` trước khi chèn |
 | `review/sheets/` | Bảng gộp ảnh các cảnh (6 cảnh một tấm) dùng khi rà soát |
 
 Thời gian: video ~2–3 phút mất khoảng 15–50 phút tuỳ máy và agent.
+
+**Thêm nội dung khi video đã xong** (vd. một đoạn hướng dẫn gần cuối): nói với agent `thêm đoạn … vào sau cảnh S15`.
+Agent đọc và render **riêng phần thêm** rồi chèn vào `final.mp4` (`scripts/addon.py`) — không đọc lại, không render
+lại cả video. Bản trước khi chèn giữ ở `final-base.mp4`.
 
 ## Token và tối ưu
 
@@ -153,6 +158,8 @@ Skill đã được tối ưu cho đúng các chỗ đó:
 | Tối ưu | Tác dụng |
 |---|---|
 | **Render theo đoạn** (`segments/`) | Sửa cảnh nào chỉ render lại cảnh đó rồi ghép (không nén lại); bản không nhạc dùng lại hình |
+| **Khoá đoạn theo phụ thuộc thật** | Lần theo `import` của từng cảnh; file chứa nhiều cảnh chỉ tính khối của đúng cảnh → sửa 5 cảnh trong file chung chỉ render lại 5 đoạn (trước đây: cả 16) |
+| **Phần thêm** (`addon.py`) | Thêm đoạn mới vào video đã xong: đọc + render ~25 s nội dung mới và ghép ~1 phút, thay vì đọc lại + render lại cả video ~25 phút |
 | **Rà soát phần đổi** | Từ vòng 2 người rà chỉ xem cảnh đã sửa, kèm lỗi cũ; cảnh khác giữ kết quả |
 | **Bảng gộp ảnh** | 6 cảnh một tấm thay vì mở từng ảnh (cả lúc tự kiểm lẫn lúc rà) |
 | **Sửa cảnh theo lô bằng phiên con** | Mỗi lô ~8 cảnh một phiên mới; phiên chính không đọc mã thẻ, ngữ cảnh luôn gọn |

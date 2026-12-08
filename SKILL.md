@@ -28,7 +28,8 @@ hỏi dạng lựa chọn thì dùng):
 2. Tên kênh (hiện ở intro/outro).
 3. Chèn logo không? → file ảnh (PNG nền trong suốt đẹp nhất), góc (trên-phải mặc định / trên-trái / dưới-phải /
    dưới-trái), cỡ (mặc định 12% cạnh ngắn). Logo hiện suốt phần nội dung, không hiện ở intro/outro góc.
-4. Intro đầu video không? → mấy giây (1–6, gợi ý 2–3) và tiêu đề (mặc định tên kênh).
+4. Intro đầu video không? → mấy giây (1–6, gợi ý 2–3) và tiêu đề (mặc định tên kênh). Intro có sẵn tiếng tự sinh khớp
+   hiệu ứng (boom khi logo bật, lấp lánh, whoosh chuyển cảnh); người dùng muốn intro im lặng → `--no-intro-sound`.
 5. Outro cuối video kêu gọi theo dõi không? → mấy giây (2–10, gợi ý 4–5), câu kêu gọi, có đọc thành tiếng không
    (mặc định có, cùng giọng và tốc độ).
 
@@ -37,7 +38,7 @@ Không tự bịa tên kênh, logo hay câu kêu gọi. Người dùng không mu
 ```
 PY ROOT/scripts/vremake_cli.py init "ĐƯỜNG/DẪN/VIDEO.mp4" --aspect 9:16 [--voice "Hải Đăng"] [--tempo 1.12] [--bgm NHẠC.mp3] [--jobs-dir THƯ_MỤC]
     [--channel "TÊN KÊNH"] [--logo ẢNH.png --logo-pos top-right --logo-size 0.12 --logo-opacity 0.9]
-    [--intro 2.5 --intro-title "TIÊU ĐỀ"] [--outro 5 --outro-text "Theo dõi kênh … để xem thêm nhé!" --no-outro-voice]
+    [--intro 2.5 --intro-title "TIÊU ĐỀ" --no-intro-sound] [--outro 5 --outro-text "Theo dõi kênh … để xem thêm nhé!" --no-outro-voice]
     | --no-branding
 ```
 
@@ -91,3 +92,7 @@ tiến độ; không in nguyên file lớn ra màn hình.
 Khi `status` báo `XONG`: gửi người dùng `JOB/final.mp4` (và `final-nobgm.mp4` nếu có), tóm tắt `JOB/report.md`
 (số ý, kết quả kiểm ý, tốc độ đọc, số thẻ animation, thông số video/âm thanh, nhận xét rà soát độc lập) và nói rõ
 điều gì chưa kiểm được (ví dụ: chưa ai nghe trực tiếp).
+
+**Người dùng muốn thêm nội dung sau khi đã xong** (vd. thêm đoạn hướng dẫn gần cuối): **không** sửa `script.vi.md`
+rồi đọc/render lại cả video. Dùng phần thêm — đọc riêng, render riêng, chèn vào `final.mp4` (compose SKILL.md mục 8):
+`addon.py init` → viết lời → `narrate.py` → `addon.py props` → viết cảnh → `addon.py render --sheet` → `addon.py splice`.

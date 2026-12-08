@@ -19,6 +19,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { coreFiles, shotDeps } from './seg_deps.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -181,20 +182,23 @@ const sha = (x) => crypto.createHash('sha1').update(typeof x === 'string' || Buf
 const walk = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { recursive: true }).map((p) => path.join(d, String(p)))
   .filter((p) => fs.statSync(p).isFile()).sort() : []);
 const fileHash = (files) => sha(files.map((f) => `${path.relative(proj, f)}:${sha(fs.readFileSync(f))}`).join('\n'));
-const AUDIO_SKIP = new Set(['props.json', 'props-nobgm.json', props.audio, props.bgm, props.branding?.outro?.audio].filter(Boolean));
+const AUDIO_SKIP = new Set(['props.json', 'props-nobgm.json', props.audio, props.bgm, props.branding?.outro?.audio,
+  props.branding?.intro?.sfx].filter(Boolean));
 const pubFiles = walk(pub).filter((f) => !AUDIO_SKIP.has(path.relative(pub, f).split(path.sep).join('/')));
 const pubRel = pubFiles.map((f) => path.relative(pub, f).split(path.sep).join('/'));
 // File public được nhắc tới trong đoạn mã → tính vào khoá (theo kích thước + thời điểm sửa).
 const pubUsed = (text) => pubFiles.filter((f, i) => text.includes(pubRel[i]) || text.includes(path.basename(f)))
   .map((f) => { const st = fs.statSync(f); return `${path.relative(pub, f)}:${st.size}:${Math.round(st.mtimeMs)}`; });
 
-const isShotFile = (f) => /^S\d+\w*\.tsx$/.test(path.basename(f)) && path.dirname(f) === shotsDir;
 const cardDirOf = (f) => {
   const rel = path.relative(path.join(shotsDir, 'cards'), f).split(path.sep);
   return rel[0] !== '..' && rel.length > 1 && !rel[0].startsWith('_') ? rel[0] : null;
 };
-const commonFiles = walk(src).filter((f) => !isShotFile(f) && !cardDirOf(f) && path.basename(f) !== 'index.ts'
-  || f === path.join(src, 'index.ts'));
+// File khung = lần theo import từ src/index.ts, không đi vào sổ cảnh shots/index.ts (xem seg_deps.mjs).
+// Thêm file không phải mã nằm ngoài shots/ (font, css…). Helper chỉ cảnh dùng (vd. shots/kit.tsx) KHÔNG còn là file chung.
+const isUnder = (f, d) => !path.relative(d, f).startsWith('..');
+const commonFiles = [...new Set([...coreFiles(src),
+  ...walk(src).filter((f) => !/\.(tsx?|jsx?|mjs)$/.test(f) && !isUnder(f, shotsDir))])].sort();
 const commonText = commonFiles.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
 const commonKey = sha({
   files: fileHash(commonFiles), pub: pubUsed(commonText), aspect: props.shotlist.aspect,
@@ -203,18 +207,18 @@ const commonKey = sha({
 });
 
 function shotKey(s) {
-  const f = path.join(shotsDir, `${s.id}.tsx`);
-  let files = [];
-  let text = '';
-  if (fs.existsSync(f)) {
-    text = fs.readFileSync(f, 'utf8');
-    files.push(f);
-    for (const m of text.matchAll(/from\s+['"]\.\/cards\/([^/'"]+)/g)) files.push(...walk(path.join(shotsDir, 'cards', m[1])));
+  // Mã cảnh: file cảnh (hoặc riêng khối export của cảnh nếu file chứa nhiều cảnh) + mọi file nó import (trừ khung).
+  const deps = shotDeps(src, s.id);
+  const seen = new Set(deps.map(([f]) => f));
+  for (const [f] of deps) {
+    const d = cardDirOf(f); // thẻ shotcraft: tính cả thư mục thẻ (ảnh, json đi kèm)
+    if (d) for (const x of walk(path.join(shotsDir, 'cards', d))) if (!seen.has(x)) { seen.add(x); deps.push([x, fs.readFileSync(x)]); }
   }
-  files = [...new Set(files)];
-  const allText = files.filter((x) => /\.(tsx?|json|css)$/.test(x)).map((x) => fs.readFileSync(x, 'utf8')).join('\n');
+  deps.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  const code = sha(deps.map(([f, t]) => `${path.relative(proj, f)}:${sha(t)}`).join('\n'));
+  const allText = deps.filter(([f]) => /\.(tsx?|json|css)$/.test(f)).map(([, t]) => String(t)).join('\n');
   const sentences = props.timing.sentences.filter((x) => x.end > s.start && x.start < s.end);
-  return sha({ c: commonKey, s, files: fileHash(files), pub: pubUsed(allText + (s.clip ?? '')), sentences });
+  return sha({ c: commonKey, s, code, pub: pubUsed(allText + (s.clip ?? '')), sentences });
 }
 
 const t0 = Date.now();
@@ -255,7 +259,7 @@ const audioStat = (rel) => {
   return `${rel}:${st.size}:${Math.round(st.mtimeMs)}`;
 };
 const audioKey = (p) => sha({ n: comp.durationInFrames, intro: introF, outro: outroF, a: audioStat(p.audio),
-  o: audioStat(p.branding?.outro?.audio), b: audioStat(p.bgm), v: p.bgmVolume ?? null, src: fileHash(commonFiles) });
+  o: audioStat(p.branding?.outro?.audio), i: audioStat(p.branding?.intro?.sfx), b: audioStat(p.bgm), v: p.bgmVolume ?? null, src: fileHash(commonFiles) });
 async function renderAudio(name, p) {
   const out = path.join(segDir, `${name}.wav`);
   const key = audioKey(p);

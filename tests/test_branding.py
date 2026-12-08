@@ -26,7 +26,7 @@ def test_build_full(tmp_path):
     b = branding.build(channel=" Toán Vui ", logo=str(logo), logo_pos="top-left", intro=2.5, outro=5)
     assert b["channel"] == "Toán Vui"
     assert b["logo"]["position"] == "top-left" and b["logo"]["path"] == str(logo.resolve())
-    assert b["intro"] == {"seconds": 2.5, "title": None}
+    assert b["intro"] == {"seconds": 2.5, "title": None, "sound": True}
     assert b["outro"]["text"] == branding.DEFAULT_OUTRO and b["outro"]["voice"] is True
     s = branding.summary(b)
     assert "Toán Vui" in s and "intro 2.5 s" in s and "logo.png" in s

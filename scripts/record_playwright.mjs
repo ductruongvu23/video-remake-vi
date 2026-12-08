@@ -20,7 +20,8 @@ const cfg = JSON.parse(fs.readFileSync(path.join(vhome, 'config.json'), 'utf8'))
 const require = createRequire(path.join(vhome, 'remotion', 'package.json'));
 const { chromium } = require('playwright');
 
-const steps = JSON.parse(fs.readFileSync(arg('script') ?? die('Thiếu --script'), 'utf8'));
+// Bỏ BOM: Set-Content -Encoding utf8 của PowerShell 5 ghi kèm BOM làm JSON.parse báo lỗi.
+const steps = JSON.parse(fs.readFileSync(arg('script') ?? die('Thiếu --script'), 'utf8').replace(/^\uFEFF/, ''));
 const out = path.resolve(arg('out') ?? die('Thiếu --out'));
 const [W, H] = (arg('size', '1280x800')).split('x').map(Number);
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vrrec-'));
@@ -51,7 +52,7 @@ let mouse = { x: W / 2, y: H / 2 };
 
 async function moveTo(selector) {
   const box = await page.locator(selector).first().boundingBox();
-  if (!box) throw new Error(`Không thấy phần tử: ${selector}`);
+  if (!box) throw new Error(`Không thấy phần tử (hoặc đang ẩn): ${selector} — thử thêm \" >> visible=true\" hoặc chọn theo href`);
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
   await page.mouse.move(x, y, { steps: 18 });
   mouse = { x, y };
@@ -61,7 +62,10 @@ try {
   for (const s of steps) {
     actions.push({ label: s.label ?? s.action, t: (Date.now() - t0) / 1000 });
     switch (s.action) {
-      case 'goto': await page.goto(s.url, { waitUntil: 'networkidle' }); break;
+      case 'goto': // trang có kết nối nền (GitHub, có #neo…) không bao giờ "yên mạng" → chờ load, rồi chờ thêm tối đa 5 s
+        await page.goto(s.url, { waitUntil: 'load', timeout: 45000 });
+        await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+        break;
       case 'click': await moveTo(s.selector); await page.mouse.down(); await page.mouse.up(); break;
       case 'hover': await moveTo(s.selector); break;
       case 'type': await moveTo(s.selector); await page.locator(s.selector).first().click();

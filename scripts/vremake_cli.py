@@ -2,7 +2,7 @@
 
     vremake_cli.py init VIDEO [--aspect 9:16|16:9|1:1] [--voice "Hải Đăng"] [--tempo 1.12] [--bgm PATH] [--jobs-dir DIR]
                               [--channel TÊN] [--logo ẢNH --logo-pos top-right --logo-size 0.12]
-                              [--intro GIÂY --intro-title CHỮ] [--outro GIÂY --outro-text CHỮ --no-outro-voice]
+                              [--intro GIÂY --intro-title CHỮ --no-intro-sound] [--outro GIÂY --outro-text CHỮ --no-outro-voice]
                               [--no-branding]
     vremake_cli.py brief --job JOB [các tuỳ chọn logo/intro/outro như trên | --none]   # ghi/sửa yêu cầu kênh
     vremake_cli.py status --job JOB        # bước tiếp theo + skill con + lệnh
@@ -82,6 +82,7 @@ def _branding_from_args(a) -> dict:
         return branding.build()
     return branding.build(channel=a.channel, logo=a.logo, logo_pos=a.logo_pos, logo_size=a.logo_size,
                           logo_opacity=a.logo_opacity, intro=a.intro, intro_title=a.intro_title,
+                          intro_sound=not getattr(a, "no_intro_sound", False),
                           outro=a.outro, outro_text=a.outro_text, outro_voice=not a.no_outro_voice)
 
 
@@ -412,6 +413,7 @@ def _branding_args(p) -> None:
     p.add_argument("--logo-opacity", type=float, default=0.9)
     p.add_argument("--intro", type=float, help="độ dài intro, giây (1–6)")
     p.add_argument("--intro-title", help="chữ lớn ở intro (mặc định: tên kênh)")
+    p.add_argument("--no-intro-sound", action="store_true", help="intro không có tiếng (mặc định: có tiếng tự sinh)")
     p.add_argument("--outro", type=float, help="độ dài outro kêu gọi theo dõi, giây (2–10)")
     p.add_argument("--outro-text", help="câu kêu gọi, vd. 'Theo dõi kênh … để xem thêm'")
     p.add_argument("--no-outro-voice", action="store_true", help="outro chỉ hiện chữ, không đọc")
