@@ -33,7 +33,8 @@ export type LogoCfg = {
 export type Branding = {
   channel: string | null;
   logo: LogoCfg | null;
-  intro: { seconds: number; title: string | null } | null;
+  /** sfx: tiếng intro tự sinh (public/intro_sfx.wav), null = intro im lặng. */
+  intro: { seconds: number; title: string | null; sound?: boolean; sfx?: string | null } | null;
   outro: { seconds: number; text: string; voice: boolean; audio: string | null } | null;
 };
 

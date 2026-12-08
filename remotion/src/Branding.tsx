@@ -164,6 +164,7 @@ export const Intro: React.FC<{ b: Branding; seconds: number }> = ({ b, seconds }
       </AbsoluteFill>
       <AbsoluteFill style={{ background: `radial-gradient(circle at 50% 44%, #ffffff 0%, ${ACCENT2}66 22%, transparent 50%)`,
         opacity: flash + 0.5 * outT, mixBlendMode: 'screen', pointerEvents: 'none' }} />
+      {b.intro?.sfx && <Audio src={staticFile(b.intro.sfx)} />}
     </AbsoluteFill>
   );
 };
