@@ -1,6 +1,7 @@
 """Chép demo TSX chính xác của một thẻ video-shotcraft vào dự án Remotion của job và tạo cảnh bọc.
 
     python scripts/import_card.py --job JOB --card CARD_NAME --shot S01 [--headline "..."]
+    python scripts/import_card.py --job JOB --all [--headlines JOB/headlines.json]   # cả lô, mỗi cảnh một dòng
     python scripts/import_card.py --job JOB --register        # chỉ dựng lại src/shots/index.ts
 
 - Demo + toàn bộ demos/_fixtures (và _textures nếu demo dùng) → JOB/remotion/src/shots/{cards/<card>,_fixtures,_textures}.
@@ -200,6 +201,9 @@ def main() -> int:
     ap.add_argument("--headline", default="")
     ap.add_argument("--style", help="style_key (mặc định lấy từ shotlist.json của cảnh); thẻ nhiều kiểu → chọn đúng file component")
     ap.add_argument("--register", action="store_true")
+    ap.add_argument("--all", action="store_true",
+                    help="nhập mọi cảnh card chưa có shots/<id>.tsx theo shotlist.json (headline lấy từ headlines.json)")
+    ap.add_argument("--headlines", type=Path, help='JSON {"S01": "tiêu đề", ...} (mặc định JOB/headlines.json)')
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     shots_dir = a.job.resolve() / "remotion" / "src" / "shots"
@@ -208,8 +212,44 @@ def main() -> int:
     if a.register:
         print("Đã đăng ký:", ", ".join(register(shots_dir)))
         return 0
+    if a.all:
+        return import_all(a.job.resolve(), shots_dir, a.headlines)
     if not (a.card and a.shot):
-        raise SystemExit("Cần --card và --shot")
+        raise SystemExit("Cần --card và --shot (hoặc --all)")
+    return import_one(a, shots_dir)
+
+
+def import_all(job: Path, shots_dir: Path, headlines: Path | None) -> int:
+    """Nhập mọi cảnh card CHƯA có shots/<id>.tsx trong một lệnh. In một dòng mỗi cảnh; chi tiết vào JOB/import-cards.log."""
+    import contextlib
+    import io
+    from types import SimpleNamespace
+    sl = json.loads((job / "shotlist.json").read_text(encoding="utf-8"))
+    hp = headlines or job / "headlines.json"
+    hl = json.loads(hp.read_text(encoding="utf-8")) if hp.exists() else {}
+    log, bad, done = [], 0, 0
+    for s in sl["shots"]:
+        if s["kind"] != "card" or (shots_dir / f"{s['id']}.tsx").exists():
+            continue
+        h = hl.get(s["id"], "")
+        h = h.get("headline", "") if isinstance(h, dict) else h
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                import_one(SimpleNamespace(job=job, card=s["card"], shot=s["id"], headline=h, style=None), shots_dir)
+            warn = sum(1 for x in buf.getvalue().splitlines() if x.lstrip().startswith("!"))
+            print(f"OK {s['id']} ← {s['card']}" + (f" · {warn} cảnh báo" if warn else "") + ("" if h else " · chưa có headline"))
+            done += 1
+        except (SystemExit, Exception) as e:  # noqa: BLE001 — báo từng cảnh, không dừng cả lô
+            bad += 1
+            print(f"LỖI {s['id']} ← {s['card']}: {str(e)[:160]}")
+        log.append(f"===== {s['id']} ← {s['card']}\n{buf.getvalue()}")
+    (job / "import-cards.log").write_text("\n".join(log), encoding="utf-8")
+    print(f"Nhập {done} cảnh, lỗi {bad}. Chi tiết (cảnh báo chữ cứng, DesignStage…): {job / 'import-cards.log'}")
+    return 1 if bad else 0
+
+
+def import_one(a, shots_dir: Path) -> int:
     sc = config.shotcraft_dir()
     md, demo = card_source(sc, a.card)
     fx_dst = shots_dir / "_fixtures"

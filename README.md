@@ -137,8 +137,28 @@ Kết quả trong `job/<tên-video>/`:
 | `narration.wav`, `timing.json` | Giọng đọc và mốc thời gian từng câu |
 | `outro.wav` | Câu kêu gọi theo dõi ở outro (nếu chọn đọc thành tiếng) |
 | `shotlist.json`, `remotion/` | Kịch bản cảnh và dự án Remotion (mở bằng `npx remotion studio`) |
+| `segments/` | Các đoạn hình đã render (mỗi cảnh một đoạn) — để sửa cảnh nào chỉ render lại cảnh đó |
+| `review/sheets/` | Bảng gộp ảnh các cảnh (6 cảnh một tấm) dùng khi rà soát |
 
 Thời gian: video ~2–3 phút mất khoảng 15–50 phút tuỳ máy và agent.
+
+## Token và tối ưu
+
+Đo trên video Casio 3 phút (Codex gpt-6.2-sol, rà soát 4 vòng): khoảng **1,24 triệu token mới** (phiên làm 481k, các
+phiên chấm/rà ~760k) và **~59 triệu token đọc lại bộ nhớ đệm**. Bước dựng cảnh, render và rà soát chiếm ~95% phần đọc
+lại, vì mỗi lệnh đều đọc lại toàn bộ ngữ cảnh khi ngữ cảnh đã phình tới ~400k.
+
+Skill đã được tối ưu cho đúng các chỗ đó:
+
+| Tối ưu | Tác dụng |
+|---|---|
+| **Render theo đoạn** (`segments/`) | Sửa cảnh nào chỉ render lại cảnh đó rồi ghép (không nén lại); bản không nhạc dùng lại hình |
+| **Rà soát phần đổi** | Từ vòng 2 người rà chỉ xem cảnh đã sửa, kèm lỗi cũ; cảnh khác giữ kết quả |
+| **Bảng gộp ảnh** | 6 cảnh một tấm thay vì mở từng ảnh (cả lúc tự kiểm lẫn lúc rà) |
+| **Sửa cảnh theo lô bằng phiên con** | Mỗi lô ~8 cảnh một phiên mới; phiên chính không đọc mã thẻ, ngữ cảnh luôn gọn |
+| **Lệnh gộp, ít output** | Nhập cả lô thẻ một lệnh, dò chữ theo cảnh, render chạy tới khi xong rồi in một dòng |
+
+Ước lượng sau tối ưu (chưa đo lại trên video thật): ~0,5–0,7 triệu token mới, ~10–20 triệu token đọc lại.
 
 ## Chất lượng đã kiểm
 

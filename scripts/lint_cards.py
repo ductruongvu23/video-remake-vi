@@ -77,13 +77,13 @@ def _numkey(s: str) -> str:
     return re.sub(r"[^\d]", "", s).lstrip("0") or "0"
 
 
-def files_to_scan(shots_dir: Path) -> list[Path]:
+def files_to_scan(shots_dir: Path, shots: set[str] | None = None) -> list[Path]:
     """Cảnh S*.tsx và các file trong cards/** mà cảnh thực sự import (lần theo import tương đối) — file của kiểu
     không dùng trong thẻ nhiều kiểu bị bỏ qua. _fixtures không quét (thư viện dùng chung); chữ/thương hiệu lấy từ
     _fixtures vào cảnh bị bắt qua chỗ dùng (BRAND.*, ShotcraftMark…) trong cards/."""
     cards = (shots_dir / "cards").resolve()
     seen: set[Path] = set()
-    todo = [p.resolve() for p in shots_dir.glob("S*.tsx")]
+    todo = [p.resolve() for p in shots_dir.glob("S*.tsx") if shots is None or p.stem in shots]
     while todo:
         f = todo.pop()
         if f in seen or not f.exists():
@@ -178,11 +178,11 @@ def lint_text(s: str, words: set[str], nums: set[str], script: str = "") -> list
     return found
 
 
-def lint(job: Path) -> list[dict]:
+def lint(job: Path, shots: set[str] | None = None) -> list[dict]:
     shots_dir = job / "remotion" / "src" / "shots"
     words, nums, script = vocab(job)
     issues = []
-    for f in files_to_scan(shots_dir):
+    for f in files_to_scan(shots_dir, shots):
         rel = f.relative_to(shots_dir.resolve()).as_posix()
         for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
             if "lint-ok" in line:
@@ -199,19 +199,38 @@ def lint(job: Path) -> list[dict]:
     return issues
 
 
+def parse_shots(spec: str) -> set[str]:
+    """S01,S03 hoặc S01-S08 → {'S01', ...}."""
+    out: set[str] = set()
+    for part in spec.split(','):
+        part = part.strip()
+        if m := re.fullmatch(r'S(\d+)-S?(\d+)', part):
+            w = len(m.group(1))
+            out |= {f'S{i:0{w}d}' for i in range(int(m.group(1)), int(m.group(2)) + 1)}
+        elif part:
+            out.add(part)
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--job", type=Path, required=True)
+    ap.add_argument("--shots", help="chỉ quét các cảnh này (vd. S01,S02 hoặc S01-S08) và thẻ chúng import")
+    ap.add_argument("--max", type=int, default=40, help="in tối đa N dòng (đủ cả trong lint_cards.json)")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     job = a.job.resolve()
     if not (job / "remotion" / "src" / "shots").exists():
         raise SystemExit("Chưa có dự án Remotion — chạy new_project.py và import_card.py trước.")
-    issues = lint(job)
-    (job / "lint_cards.json").write_text(json.dumps({"ok": not issues, "issues": issues}, ensure_ascii=False, indent=2),
-                                         encoding="utf-8")
-    for i in issues:
+    shots = parse_shots(a.shots) if a.shots else None
+    issues = lint(job, shots)
+    if shots is None:  # lint_cards.json là kết quả của cả job (vremake_cli done --step shotlist đọc lại lint)
+        (job / "lint_cards.json").write_text(json.dumps({"ok": not issues, "issues": issues}, ensure_ascii=False,
+                                                        indent=2), encoding="utf-8")
+    for i in issues[:a.max]:
         print(f"[{i['code']}] {i['file']}:{i['line']} {i['detail']}")
+    if len(issues) > a.max:
+        print(f"… còn {len(issues) - a.max} dòng (xem lint_cards.json hoặc --max)")
     print("SẠCH" if not issues else f"CÒN {len(issues)} chỗ — sửa, hoặc thêm từ hợp lệ vào lint_allow.txt / `// lint-ok: lý do`")
     return 0 if not issues else 1
 

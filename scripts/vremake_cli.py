@@ -130,7 +130,8 @@ def _command(step: str, job: Path, jd: dict) -> str:
         "rewrite": f"(agent) viết {job / 'script.vi.md'} rồi: {py} \"{r / 'scripts/vremake_cli.py'}\" done --job {j} --step rewrite",
         "fidelity": f'{py} "{r / "scripts/check_fidelity_static.py"}" --job {j}  →  {py} "{r / "scripts/run_verifier.py"}" --job {j} --round N',
         "narrate": f'{py} "{r / "scripts/narrate.py"}" --job {j} --voice "{jd.get("voice", "Hải Đăng")}" --tempo {jd.get("tempo", 1.12)}',
-        "shotlist": f"(agent) dựng cảnh theo skill compose; aspect={jd.get('aspect', '9:16')}",
+        "shotlist": f"(agent) dựng cảnh theo skill compose; aspect={jd.get('aspect', '9:16')}; sửa cảnh theo lô: "
+                    f'{py} "{r / "scripts/compose_batch.py"}" --job {j} --split',
         "render": f'node "{r / "scripts/render.mjs"}" --job {j}  →  {py} "{r / "scripts/vremake_cli.py"}" report --job {j}',
     }[step]
 
@@ -212,7 +213,8 @@ def cmd_status(a) -> int:
             return 0
         print(f"BƯỚC TIẾP: review\nSKILL: {(ROOT / 'skills/compose/SKILL.md').as_posix()} (mục 7)\n{msg}")
         if st == "heavy":
-            print("LỆNH: sửa cảnh → node render.mjs --job JOB → vremake_cli.py report → run_review.py (tối đa 3 vòng)")
+            print("LỆNH: sửa đúng cảnh bị báo → node render.mjs --job JOB (chỉ render lại đoạn đổi) → vremake_cli.py report"
+                  " → run_review.py (chỉ rà đoạn đổi; tối đa 3 vòng)")
         else:
             print(f'LỆNH: {py} "{ROOT / "scripts/run_review.py"}" --job {j} [--has-subagent]'
                   f'  (subagent: --print-prompt → giao nguyên văn → --from-file FILE)')
@@ -335,6 +337,10 @@ def cmd_report(a) -> int:
         grab(off * 0.7, "INTRO")
     if branding.outro_seconds(br):
         grab(info.get("duration", 0) - branding.outro_seconds(br) * 0.3, "OUTRO")
+    # Bảng gộp (6 ô một tấm) cho người rà xem một lần — ít ảnh, ít token hơn mở từng ảnh.
+    from contact_sheet import make_sheets
+    order = (["INTRO"] if off else []) + [s["id"] for s in sl["shots"]] + (["OUTRO"] if branding.outro_seconds(br) else [])
+    n_sheets = len(make_sheets([(rev / f"{n}.jpg", n) for n in order], rev / "sheets" / "sheet", sl["aspect"]))
     rows = "\n".join(f"| {s['id']} | {s['start']:.2f}–{s['end']:.2f} | {', '.join(s['idea_ids'])} | "
                      f"{s['card'] or 'quay màn hình'} | {s['style_key'] or s.get('clip') or ''} | {s['transition_in']} |"
                      for s in sl["shots"])
@@ -361,6 +367,7 @@ def cmd_report(a) -> int:
 
 Khung giữa mỗi cảnh: `review/<cảnh>.jpg` (thời gian cảnh tính từ đầu phần nội dung{f'; intro lùi mọi cảnh {off} s' if off else ''}).
 {'Intro: `review/INTRO.jpg`. ' if off else ''}{'Outro: `review/OUTRO.jpg`.' if branding.outro_seconds(br) else ''}
+Bảng gộp: `review/sheets/sheet-1…{n_sheets}.jpg` (6 cảnh một tấm).
 
 ## Rà soát độc lập
 

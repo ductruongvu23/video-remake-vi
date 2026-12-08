@@ -72,6 +72,12 @@ lint chữ sót, ảnh tĩnh…) — làm tiếp từ dòng `[ ]` đầu tiên, 
 `status` chỉ báo `XONG` khi đã có `final.mp4`, `report.md` **và** rà soát độc lập không còn lỗi nặng (`review.json`).
 Render xong mà chưa rà → `status` báo `BƯỚC TIẾP: review`.
 
+**Tiết kiệm token:** mỗi lệnh agent chạy đều đọc lại toàn bộ ngữ cảnh, nên ngữ cảnh lớn × nhiều lệnh là chỗ tốn nhất
+(đo trên một video 3 phút: bước dựng–render–rà chiếm ~95%). Ở bước dựng làm đúng theo compose SKILL.md: sửa cảnh theo
+lô bằng phiên con (`compose_batch.py`), lệnh gộp (`import_card.py --all`, `still --shots` + bảng gộp), render theo đoạn
+(chỉ render lại cảnh đã sửa), rà soát từ vòng 2 chỉ xem cảnh đã sửa; lệnh dài chạy tiền cảnh tới khi xong, không hỏi
+tiến độ; không in nguyên file lớn ra màn hình.
+
 ## 3. Điểm dừng bắt buộc (dừng và hỏi người dùng, không tự quyết)
 
 1. Video không có lời nói (`transcribe.py` thoát 3).

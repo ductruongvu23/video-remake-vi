@@ -78,12 +78,16 @@ lại thẻ với style khác). Không tự nới quy tắc.
 
 ## 5. Cài cảnh vào Remotion
 
+Ghi `JOB/headlines.json` (tiêu đề ngắn 2–6 từ cho mỗi cảnh card, lấy từ câu của ý): `{"S01": "…", "S02": "…"}`, rồi
+nhập **cả lô trong một lệnh** (mỗi cảnh in một dòng; cảnh báo chi tiết vào `JOB/import-cards.log`):
+
 ```
 PY ROOT/scripts/new_project.py --job JOB
-PY ROOT/scripts/import_card.py --job JOB --card <tên thẻ> --shot S01 --headline "<tiêu đề ngắn>" [--style <style_key>]
+PY ROOT/scripts/import_card.py --job JOB --all
 ```
 
-Chạy `import_card.py` cho từng cảnh `kind: "card"`. Script tự làm:
+Nhập lẻ một cảnh (đổi thẻ/kiểu): `import_card.py --job JOB --card <tên thẻ> --shot S01 --headline "…" [--style <style_key>]`.
+Script tự làm:
 
 - chép đúng demo TSX của thẻ vào `JOB/remotion/src/shots/cards/<thẻ>/`, cùng `_fixtures/`, `_textures/` một lần;
 - **thẻ nhiều kiểu** (vd. `type-assembly-moves` có `SplitTextStagger` / `LetterformDriftAssembly` / `TextOnPath`):
@@ -100,6 +104,25 @@ Chạy `import_card.py` cho từng cảnh `kind: "card"`. Script tự làm:
 Sau đó **sửa bản sao demo** trong `cards/<thẻ>/` — **sửa tay từng cảnh**, mở file ra đọc. **Không** viết script tự
 động thay chữ hàng loạt (regex/AST trên nhiều thẻ): lần nghiệm thu trước, cách đó xoá mất chữ JSX, rải từ lặp
 ("Phân Phân tích"), làm `tsc` lỗi và để sót chữ Anh trong mảng.
+
+### Sửa cảnh theo lô bằng phiên con (tiết kiệm token — mặc định)
+
+Đây là phần tốn nhất: mỗi lệnh đều đọc lại toàn bộ ngữ cảnh, sửa 40–50 cảnh trong phiên chính làm ngữ cảnh phình
+~400k và bị đọc lại hàng trăm lần. Giao cho **phiên con mới**, mỗi phiên một lô ~8 cảnh:
+
+```
+PY ROOT/scripts/compose_batch.py --job JOB --split                     # → S01-S08, S09-S16, …
+PY ROOT/scripts/compose_batch.py --job JOB --shots S01-S08 --print-prompt
+```
+
+- Có subagent (Claude Code…): giao **nguyên văn** đề bài của từng lô cho một subagent mới; chạy tối đa 2 lô song song
+  (các lô không đụng file của nhau). Phiên chính **không mở** mã thẻ — chỉ đọc vài dòng báo cáo của phiên con.
+- Không có subagent nhưng có codex: `compose_batch.py --job JOB --shots S01-S08 --run` (mở phiên codex mới được sửa
+  file trong job, in phần cuối câu trả lời; log đầy đủ ở `JOB/batch-*.log`). Chạy lần lượt từng lô.
+- Không có cả hai: tự làm từng lô theo đề bài đó, dùng các lệnh `--shots` để output gọn.
+
+Phiên con báo "còn …" hoặc cần đổi thẻ → phiên chính quyết rồi giao lại lô nhỏ hơn (chỉ cảnh đó). Xong mọi lô thì
+phiên chính chạy `lint_cards.py --job JOB` (toàn bộ), `tsc`, rồi mục 6.
 
 1. Mọi chữ hiển thị → tiếng Việt **lấy từ câu của ý đó** (rút gọn thành tiêu đề/nhãn, không bịa lệnh/URL mà video
    gốc không nêu). Chữ nằm ở **mọi chỗ**, không chỉ hằng `TEXT`: mảng menu/nav (`['Home','Inbox',…]`), danh sách
@@ -129,8 +152,10 @@ Sau đó **sửa bản sao demo** trong `cards/<thẻ>/` — **sửa tay từng 
 Dò chữ còn sót (bắt buộc, chạy lại tới khi `SẠCH`):
 
 ```
-PY ROOT/scripts/lint_cards.py --job JOB
+PY ROOT/scripts/lint_cards.py --job JOB [--shots S01-S08] [--max 40]
 ```
+
+`--shots` chỉ quét các cảnh đó (dùng khi sửa theo lô); in tối đa `--max` dòng.
 
 Script quét `shots/S*.tsx` và các file thẻ mà cảnh thực sự import, báo: `CHU_LA` (từ Latin không có trong kịch bản,
 chữ Trung/Nhật), `SO_LIEU` (số không có trong kịch bản; số nguyên ≤ 12 đứng riêng được phép), `LAP_CHU` (chữ lặp),
@@ -155,20 +180,23 @@ Kiểm kiểu: `cd JOB/remotion && npx tsc --noEmit`.
 
 ## 6. Tự kiểm từng cảnh
 
-Xuất ảnh tĩnh giữa mỗi cảnh trong **một lần chạy** (bundle một lần), rồi **xem ảnh**:
+Xuất ảnh tĩnh mọi cảnh trong **một lần chạy** (bundle một lần), rồi **xem bảng gộp**:
 
 ```
-node ROOT/scripts/render.mjs still --job JOB --at 2.5,6.1,9.0 --prefix v1     # → JOB/stills/v1-<giây>.png
+node ROOT/scripts/render.mjs still --job JOB --shots all --prefix v1
+#   → JOB/stills/v1-S01.png … (mỗi cảnh ở 70% thời lượng, đổi bằng --pos) + JOB/stills/v1-sheet-1.jpg, -2.jpg …
 ```
 
-`--at` tính theo giây của shotlist (job có intro thì tự cộng độ dài intro). Muốn xem chính intro/outro: thêm `--abs`
+Xem **các bảng gộp** `v1-sheet-*.jpg` (6 cảnh một tấm, nhãn vàng là tên cảnh) — ít ảnh hơn hẳn mở từng ảnh. Cảnh nào
+nghi có chữ nhỏ sai thì mới mở ảnh lẻ `v1-<cảnh>.png`. Sửa xong chỉ chụp lại các cảnh đã sửa: `--shots S03,S07 --prefix v2`.
+
+Chụp ở mốc tuỳ ý: `--at 2.5,6.1 --prefix p` (→ `p-<giây>.png`). `--at` tính theo giây của shotlist (job có intro thì tự cộng độ dài intro). Muốn xem chính intro/outro: thêm `--abs`
 (giây tuyệt đối của video, ví dụ `--abs --at 1.2` cho intro). Có logo/intro/outro thì xem thêm 1 ảnh intro, 1 ảnh outro
 lúc nút đã đổi "Đã theo dõi", và kiểm logo không che tiêu đề.
 
-Mốc nên chọn lúc demo đã hiện nội dung chính (khoảng 60–80% cảnh); xuất **mọi cảnh**, không chọn mẫu. Xem **từng
-ảnh** và sửa: chữ tràn/bị cắt, chồng lên phụ đề, chữ sai dấu, chữ lặp, chữ Anh/Trung còn sót (kể cả trong ảnh), số
-liệu không có trong lời, khung trống, còn Placeholder đỏ "CHƯA CÀI CẢNH". Sửa xong xuất lại với `--prefix` mới
-(`v2`, `v3`…) cho các cảnh đã sửa và xem lại.
+Xuất **mọi cảnh**, không chọn mẫu. Xem và sửa: chữ tràn/bị cắt, chồng lên phụ đề, chữ sai dấu, chữ lặp, chữ Anh/Trung
+còn sót (kể cả trong ảnh), số liệu không có trong lời, khung trống, còn Placeholder đỏ "CHƯA CÀI CẢNH". Sửa xong xuất
+lại với `--prefix` mới (`v2`, `v3`…) **chỉ cho các cảnh đã sửa** và xem lại.
 
 Làm tiếp một job dở ở bước này: chạy `vremake_cli.py status --job JOB` — mục **TIẾN ĐỘ** cho biết việc nào đã xong.
 
@@ -182,17 +210,35 @@ PY ROOT/scripts/run_review.py --job JOB [--has-subagent]
 ```
 
 `render.mjs` từ chối chạy nếu `check_shots.py` chưa đạt, `shotlist.json` đổi sau lần kiểm, hoặc còn cảnh chưa đăng ký.
-Có BGM (`job.json` → `bgm`) thì xuất thêm `final-nobgm.mp4`.
+Có BGM (`job.json` → `bgm`) thì xuất thêm `final-nobgm.mp4` (dùng lại hình, chỉ trộn tiếng khác).
+
+**Render theo đoạn:** mỗi cảnh (và intro/outro) là một đoạn hình trong `JOB/segments/`, tiếng render riêng, rồi ghép
+bằng ffmpeg không nén lại. Lần sau `render.mjs` tự so khoá từng đoạn (mã cảnh, thư mục thẻ, câu thoại, khung chung,
+nhận diện kênh) và **chỉ render lại đoạn đã đổi** — sửa 1 cảnh mất vài chục giây thay vì render cả video. `--only S12`
+ép render lại một đoạn; `--full` render cả video một lượt như cũ (dùng khi nghi ghép đoạn bị lỗi).
+
+**Chạy render ở tiền cảnh, đợi xong** (đặt timeout của lệnh ≥ 20 phút). Lệnh chỉ in một dòng tóm tắt; tiến độ ở
+`JOB/render.log`. Không chạy nền rồi hỏi tiến độ nhiều lần — mỗi lần hỏi là một lượt đọc lại cả ngữ cảnh.
 
 Bước rà soát **không được bỏ**: chưa rà thì mục "Rà soát độc lập" trong `report.md` còn trống và `status` báo
 `BƯỚC TIẾP: review` chứ không `XONG`. Render lại sau khi rà → phải `report` và rà lại.
 
-`report` tạo `JOB/report.md` và trích khung giữa mỗi cảnh vào `JOB/review/`. `run_review.py` mở **phiên agent mới**
+`report` tạo `JOB/report.md`, trích khung giữa mỗi cảnh vào `JOB/review/` và ghép **bảng gộp**
+`JOB/review/sheets/sheet-N.jpg` (người rà xem bảng thay vì từng ảnh). `run_review.py` mở **phiên agent mới**
 (codex có đính kèm ảnh, hoặc claude) chấm theo `SC/references/final-review.md` + các điểm bắt buộc (tiếng Việt đúng dấu,
 không lộ thương hiệu mẫu, hình khớp lời, không lặp thẻ, bố cục hợp khung); kết quả vào `JOB/review.json` và mục
 "Rà soát độc lập" của `report.md`.
 
 - Agent có subagent: `--has-subagent` → script báo cần subagent; chạy `--print-prompt`, giao **nguyên văn** cho một
   subagent mới (cho nó xem các ảnh `JOB/review/*.jpg`), lưu câu trả lời vào file rồi `--from-file <file>`.
-- Thoát 1 (có lỗi `NẶNG`) → sửa, render lại, `report`, rà lại. Tối đa 3 vòng; vẫn còn lỗi nặng thì báo người dùng
-  kèm danh sách lỗi. Góp ý "nhẹ" ghi trong báo cáo, không bắt buộc sửa.
+- Thoát 1 (có lỗi `NẶNG`) → sửa **đúng các cảnh bị báo** (lô nhỏ cho phiên con nếu nhiều cảnh), `render.mjs` (chỉ
+  render lại đoạn đổi), `report`, rồi `run_review.py`: từ vòng 2 script **chỉ đưa các đoạn đã đổi** cho người rà, kèm lỗi
+  cũ của chúng, và giữ nguyên kết quả của các cảnh không đổi (`--full` để rà lại toàn bộ). Tối đa 3 vòng; vẫn còn lỗi
+  nặng thì báo người dùng kèm danh sách lỗi. Góp ý "nhẹ" ghi trong báo cáo, không bắt buộc sửa.
+
+## Tiết kiệm token (áp dụng suốt bước dựng)
+
+- Không in nguyên file lớn vào ngữ cảnh (shotlist.json, timing.json, mã thẻ, log render); đọc đúng đoạn cần.
+- Dùng lệnh gộp: `import_card.py --all`, `still --shots …` + bảng gộp, `lint_cards.py --shots … --max …`.
+- Lệnh dài (render, still) chạy tiền cảnh tới khi xong, không hỏi tiến độ.
+- Việc sửa từng cảnh giao phiên con theo lô (mục 5); phiên chính chỉ điều phối.
