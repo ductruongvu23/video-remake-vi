@@ -1,0 +1,11 @@
+{
+  "language": "vi",
+  "duration": 30.0,
+  "segments": [
+    {"id": 0, "start": 0.0, "end": 3.0, "text": "Chào các bạn, nhớ follow kênh nhé.", "avg_logprob": -0.2, "flags": []},
+    {"id": 1, "start": 3.0, "end": 10.0, "text": "Để giải phương trình x^2 - 5x + 6 = 0 trên Casio fx-580VN X, các bạn vào MENU rồi chọn 9.", "avg_logprob": -0.2, "flags": []},
+    {"id": 2, "start": 10.0, "end": 18.0, "text": "Chọn 2 để giải phương trình bậc hai, rồi nhập các hệ số 1, -5 và 6.", "avg_logprob": -0.2, "flags": []},
+    {"id": 3, "start": 18.0, "end": 26.0, "text": "Bấm dấu bằng, máy cho hai nghiệm là x = 2 và x = 3.", "avg_logprob": -0.2, "flags": []},
+    {"id": 4, "start": 26.0, "end": 30.0, "text": "Cách này chỉ mất chưa tới 10 giây.", "avg_logprob": -0.2, "flags": []}
+  ]
+}

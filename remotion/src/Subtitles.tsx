@@ -1,0 +1,49 @@
+import React from 'react';
+import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from 'remotion';
+import { loadFont } from '@remotion/google-fonts/BeVietnamPro';
+import type { Sentence } from './types';
+
+const { fontFamily } = loadFont('normal', { weights: ['600', '700'], subsets: ['vietnamese', 'latin'] });
+export const SUB_FONT = fontFamily;
+
+const SUP: Record<string, string> = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+/** Hiển thị đẹp cho phụ đề: x^2 → x², dấu trừ toán học. Chữ trong kịch bản giữ nguyên. */
+export const prettify = (t: string) =>
+  t.replace(/\^\(?(-?\d+)\)?/g, (_, d: string) => d.split('').map((c) => SUP[c] ?? c).join(''))
+    .replace(/(\s)-(\s)/g, '$1−$2');
+
+/** Phụ đề tiếng Việt theo timing.json; nằm trong vùng an toàn 18% dưới cùng. */
+export const Subtitles: React.FC<{ sentences: Sentence[] }> = ({ sentences }) => {
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const t = frame / fps;
+  const cur = sentences.find((s) => t >= s.start && t < s.end + 0.12);
+  if (!cur) return null;
+  const local = t - cur.start;
+  const o = interpolate(local, [0, 0.12], [0, 1], { extrapolateRight: 'clamp' });
+  const portrait = height > width;
+  const fontSize = Math.round((portrait ? width : height) * (portrait ? 0.046 : 0.042));
+  return (
+    <AbsoluteFill style={{ justifyContent: 'flex-end', alignItems: 'center', pointerEvents: 'none' }}>
+      <div
+        style={{
+          marginBottom: height * (portrait ? 0.12 : 0.07),
+          maxWidth: width * (portrait ? 0.86 : 0.72),
+          padding: `${fontSize * 0.35}px ${fontSize * 0.6}px`,
+          borderRadius: fontSize * 0.4,
+          background: 'rgba(8,10,14,0.72)',
+          color: '#fff',
+          fontFamily,
+          fontWeight: 600,
+          fontSize,
+          lineHeight: 1.32,
+          textAlign: 'center',
+          opacity: o,
+          transform: `translateY(${(1 - o) * 10}px)`,
+        }}
+      >
+        {prettify(cur.text)}
+      </div>
+    </AbsoluteFill>
+  );
+};

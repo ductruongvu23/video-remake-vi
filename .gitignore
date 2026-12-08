@@ -1,0 +1,11 @@
+node_modules/
+.devvenv/
+.venv/
+job/
+out/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+.DS_Store
+Thumbs.db

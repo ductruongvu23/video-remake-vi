@@ -1,0 +1,26 @@
+[project]
+name = "video-remake-vi"
+version = "0.1.0"
+description = "Dựng lại video thành bản tiếng Việt: chép lời, viết lại giữ ý, VieNeu-TTS, video-shotcraft"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "faster-whisper>=1.1",
+  "vieneu==3.8.7",
+  "imageio-ffmpeg>=0.5",
+  "jsonschema>=4.21",
+  "numpy",
+  "soundfile",
+  "pyloudnorm",
+  "pytest",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "scripts"}
+packages = ["vremake"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["tempo", "voice", "sample_rate", "sentences"],
+  "properties": {
+    "tempo": {"type": "number", "minimum": 1.1, "maximum": 1.15},
+    "voice": {"type": "string"},
+    "sample_rate": {"type": "integer"},
+    "sentences": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["idx", "idea_id", "text", "start", "end"],
+        "properties": {
+          "idx": {"type": "integer"},
+          "idea_id": {"type": "string", "pattern": "^I\\d{2,3}$"},
+          "text": {"type": "string"},
+          "start": {"type": "number", "minimum": 0},
+          "end": {"type": "number", "minimum": 0}
+        }
+      }
+    }
+  }
+}

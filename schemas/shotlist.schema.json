@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["aspect", "fps", "shots"],
+  "properties": {
+    "aspect": {"enum": ["9:16", "16:9", "1:1"]},
+    "fps": {"const": 60},
+    "shots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "idea_ids", "start", "end", "kind", "card", "style_key", "transition_in", "clip"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
+          "idea_ids": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^I\\d{2,3}$"}},
+          "start": {"type": "number", "minimum": 0},
+          "end": {"type": "number", "minimum": 0},
+          "kind": {"enum": ["card", "playwright"]},
+          "card": {"type": ["string", "null"]},
+          "style_key": {"type": ["string", "null"]},
+          "transition_in": {"type": "string"},
+          "clip": {"type": ["string", "null"]}
+        }
+      }
+    }
+  }
+}

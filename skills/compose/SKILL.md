@@ -1,0 +1,186 @@
+---
+name: video-remake-compose
+description: Dựng lại video từ kịch bản tiếng Việt đã lồng tiếng (timing.json) bằng thẻ cảnh quay của video-shotcraft và Remotion, có thể chèn quay màn hình Playwright; mỗi thẻ animation chỉ làm chủ đạo một lần, hai cảnh liền nhau không trùng chuyển cảnh. Bước cuối của video-remake-vi. Compose a narrated Vietnamese explainer with non-repeating shotcraft motion cards.
+---
+
+# Dựng cảnh bằng video-shotcraft
+
+`ROOT` = thư mục gói `video-remake-vi`; `PY` = python trong `~/.video-remake-vi/venv`;
+`SC` = thư mục video-shotcraft (trường `shotcraft_dir` trong `~/.video-remake-vi/config.json`).
+Điều kiện: `JOB/narration.wav` và `JOB/timing.json` đã có (bước đọc xong).
+
+Chạy ở chế độ **tự do sáng tác tự động** của video-shotcraft (không dừng hỏi từng giai đoạn). Chỉ dừng hỏi
+người dùng ở các điểm dừng bắt buộc bên dưới. Tỉ lệ khung lấy từ `JOB/job.json` (`aspect`, mặc định `9:16`).
+
+## 1. Đọc quy tắc của video-shotcraft (một lần mỗi job)
+
+Đọc `SC/SKILL.md` (mục 核心理念), `SC/references/aesthetic-rules.md`, và lướt `SC/references/sequences/`.
+Những điều bắt buộc giữ:
+
+- Mỗi cảnh chỉ một động tác chính; thông tin quan trọng hiện xong phải **đứng yên ≥ 0,5 s** cho người xem đọc.
+- Không rải hiệu ứng phát sáng/glint hàng loạt; không lắc toàn khung quá 3 lần cả video.
+- Dựng bằng thẻ: phải dùng **đúng mã demo TSX** của thẻ (mục `参考实现`), chỉ thay chữ, màu, kích thước;
+  không hạ thông số được đánh dấu "已知坑 / 命门".
+- Hiệu ứng tất định: cấm `Math.random()` / `Date.now()`; dùng hàm ngẫu nhiên có seed của demo.
+
+Ghi `JOB/design.md`: bảng màu (nền, chữ, nhấn), font **hỗ trợ tiếng Việt** (mặc định Be Vietnam Pro qua
+`@remotion/google-fonts/BeVietnamPro`, không dùng font của demo nếu thiếu dấu tiếng Việt), lý do chọn theo chủ đề video.
+
+## 2. Phân cảnh → `JOB/shotlist.json`
+
+Mỗi ý (`idea_id` trong `timing.json`) → **1–2 cảnh**. Ý quá ngắn (< 1,5 s, không đủ cho một động tác + 0,5 s đứng yên)
+→ gộp vào cảnh của ý liền trước hoặc liền sau (`idea_ids` của cảnh chứa cả hai), không tạo cảnh riêng. Cảnh kéo dài từ lúc câu đầu của ý bắt đầu tới lúc ý kế tiếp
+bắt đầu (cảnh cuối kéo hết lời đọc + 0,8 s). Các cảnh liền mạch: `shots[i].end == shots[i+1].start`, cảnh đầu từ 0.
+
+Với mỗi cảnh, xác định loại nội dung (danh sách, so sánh, con số/thống kê, các bước thao tác, công thức, trích dẫn,
+khái niệm, kết luận) rồi chọn thẻ:
+
+```
+PY ROOT/scripts/card_index.py --job JOB [--category data|typography|camera|effects|interaction|ui-entrance|...]
+```
+
+Bảng chỉ liệt kê thẻ **chưa dùng**. Chọn thẻ hợp với nội dung và năng lượng (mở đầu và kết mạnh, giữa có nhịp nghỉ).
+Mở file thẻ (cột `card file`, đường dẫn tương đối với `SC`) đọc **toàn văn**, rồi mở thư mục demo ở mục `参考实现`.
+
+Cấp gốc (schema `ROOT/schemas/shotlist.schema.json`): `{"aspect": <lấy từ job.json>, "fps": 60, "shots": [...]}`.
+Mọi trường dưới đây đều **bắt buộc**; trường không dùng ghi `null` (cảnh card: `"clip": null`).
+
+Trường mỗi cảnh: `id` (`S01`, `S02`…), `idea_ids`, `start`, `end`, `kind` (`card`|`playwright`), `card` (tên thẻ),
+`style_key` (một key trong `styles` của thẻ), `transition_in`, `clip` (chỉ với playwright, đường dẫn tương đối với JOB).
+
+`transition_in` chọn trong: `cut`, `fade`, `slide-left`, `slide-up`, `zoom-in`, `zoom-out`, `blur-in`, `wipe-right`,
+`iris`, `tilt-in`. Hai cảnh liền nhau không được trùng.
+
+## 3. Quay màn hình (khi cần)
+
+Chỉ dùng `kind: "playwright"` khi ý nói về một trang web/công cụ minh hoạ được bằng thao tác thật, hoặc người dùng yêu cầu.
+
+1. Trang có dữ liệu thật/nhạy cảm (tài khoản, dữ liệu cá nhân, khoá API) → dựng **trang giả lập** HTML tĩnh trong
+   `JOB/mock/` với dữ liệu hư cấu. Không đăng nhập tài khoản thật nào.
+2. Viết `JOB/clips/<tên>.steps.json` (các thao tác `goto`, `click`, `type`, `press`, `hover`, `scroll`, `wait`, mỗi bước
+   có `label`), rồi:
+   ```
+   node ROOT/scripts/record_playwright.mjs --script JOB/clips/<tên>.steps.json --out JOB/clips/<tên>.mp4 --size 1280x800
+   ```
+3. `JOB/clips/<tên>.actions.json` cho mốc từng thao tác. Khớp với lời đọc: trong component cảnh, dùng
+   `<ClipShot startFrom={...}>` (hoặc tự viết cảnh từ thẻ ClipCard/PageCam của shotcraft) sao cho thao tác hiện ra đúng
+   lúc câu tương ứng trong `timing.json` nhắc tới.
+
+## 4. Kiểm tra không lặp — bắt buộc trước khi render
+
+```
+PY ROOT/scripts/check_shots.py --job JOB
+```
+
+Sửa tới khi `ĐẠT`. Lỗi `DUP_CARD` → đổi sang thẻ khác chưa dùng. **Điểm dừng bắt buộc:** nếu không còn thẻ phù hợp
+(`remaining_cards` không đủ cho số cảnh cần) → **dừng và hỏi người dùng** (gộp ý vào ít cảnh hơn, hay cho phép dùng
+lại thẻ với style khác). Không tự nới quy tắc.
+
+## 5. Cài cảnh vào Remotion
+
+```
+PY ROOT/scripts/new_project.py --job JOB
+PY ROOT/scripts/import_card.py --job JOB --card <tên thẻ> --shot S01 --headline "<tiêu đề ngắn>" [--style <style_key>]
+```
+
+Chạy `import_card.py` cho từng cảnh `kind: "card"`. Script tự làm:
+
+- chép đúng demo TSX của thẻ vào `JOB/remotion/src/shots/cards/<thẻ>/`, cùng `_fixtures/`, `_textures/` một lần;
+- **thẻ nhiều kiểu** (vd. `type-assembly-moves` có `SplitTextStagger` / `LetterformDriftAssembly` / `TextOnPath`):
+  chọn file component khớp `style_key` của cảnh trong `shotlist.json` (hoặc `--style`). Không khớp được → script dừng
+  và liệt kê tên file. Đổi kiểu sau khi đã import → xoá `shots/<id>.tsx` rồi chạy lại; `check_shots.py` báo
+  `STYLE_COMPONENT_MISMATCH` nếu cảnh bọc import kiểu khác `style_key`;
+- đổi `import ... from 'remotion'` sang `_shim` (chạy demo 30 fps trong khung 60 fps, tự tăng tốc vừa thời lượng cảnh);
+- đặt font "Be Vietnam Pro" lên đầu các chuỗi font;
+- chép ảnh trang mẫu vào `public/textures/live/` nếu demo cần;
+- tạo `shots/<id>.tsx` bọc demo trong `<DemoStage>` (đặt demo 16:9 vào khung đã chọn, dải tiêu đề phía trên, chừa 20% dưới cho phụ đề);
+- đăng ký `shots/index.ts`;
+- in cảnh báo `!` cho chữ cứng/thương hiệu còn sót.
+
+Sau đó **sửa bản sao demo** trong `cards/<thẻ>/` — **sửa tay từng cảnh**, mở file ra đọc. **Không** viết script tự
+động thay chữ hàng loạt (regex/AST trên nhiều thẻ): lần nghiệm thu trước, cách đó xoá mất chữ JSX, rải từ lặp
+("Phân Phân tích"), làm `tsc` lỗi và để sót chữ Anh trong mảng.
+
+1. Mọi chữ hiển thị → tiếng Việt **lấy từ câu của ý đó** (rút gọn thành tiêu đề/nhãn, không bịa lệnh/URL mà video
+   gốc không nêu). Chữ nằm ở **mọi chỗ**, không chỉ hằng `TEXT`: mảng menu/nav (`['Home','Inbox',…]`), danh sách
+   `stats`/`tasks`/`rows`, nhãn tag, `label:`/`title:` trong object, chú thích trục, dòng terminal, chữ JSX giữa thẻ.
+2. **Số liệu:** chỉ giữ số có trong kịch bản. Demo dạng dashboard/KPI/biểu đồ đầy số (`$11M`, `92%`, `24 films`…) →
+   thay mỗi ô số bằng **nhãn chữ** lấy từ kịch bản (vd. hạng "A", tên mục), hoặc ký hiệu trung tính (✓, ●, thanh không
+   ghi số); bỏ ô thừa. Biểu đồ không có số trong lời → bỏ trục số, giữ hình dạng, gắn "MINH HỌA".
+3. Bỏ `ShotcraftMark`, `ShotcraftWordmark`, `MARK_PATHS`, `BRAND.name`/`short`/`repo`, chữ "video-shotcraft" (`BRAND.font` và màu `BRAND.ink`/`paper`/`amber` dùng tiếp được).
+4. Ảnh trang mẫu (`textures/live/*.png`, có chữ Anh/Trung và thương hiệu thư viện) **không được để lộ** → thay bằng
+   component tự vẽ hợp chủ đề (SVG, chữ thật). Nếu trang tự dựng trông như tài liệu/sản phẩm thật mà không có nguồn,
+   gắn nhãn "MINH HỌA".
+5. **Demo dùng `<DesignStage>`** (`import_card.py` in cảnh báo): demo vẽ trong hệ **480×270** rồi phóng 4× lên 1920.
+   Chữ/khối chèn thêm *bên trong* DesignStage phải tính theo hệ 480×270 (cỡ chữ 44 px trên 1920 → `fontSize: 11`;
+   `TopicHeading` hay component cỡ 1920 đặt vào đó sẽ to gấp 4 và tràn khung). Muốn dùng cỡ 1920 thì đặt **ngoài**
+   `DesignStage` (anh em của nó trong cùng `AbsoluteFill`).
+6. Cỡ chữ đủ đọc: khung dọc thu demo ~0,56× → chữ ≥ 44 px trong hệ 1920; khung 16:9 → ≥ 32 px.
+7. **Vùng an toàn cho chữ** (phụ đề do khung `Remake` vẽ ở đáy, tối đa 2 dòng):
+   - 16:9 (1920×1080): phụ đề 2 dòng chiếm dải **y ≈ 850–1004**, giữa 72% chiều ngang → chữ quan trọng đặt trong
+     y ≤ 820 (hoặc sát hai mép trái/phải, ngoài 72% giữa).
+   - 9:16 (1080×1920): phụ đề chiếm **y ≈ 1520–1690** → chữ quan trọng trong y ≤ 1480. DemoStage đã chừa 20% dưới;
+     chữ chèn thêm trong demo không xuống quá mép dưới dải demo.
+8. Trong `shots/<id>.tsx` đặt `headline` và `kicker` (cụm 2–6 từ). Chúng **chỉ hiện ở khung 9:16 và 1:1** (dải trên).
+   Ở **16:9** demo phủ kín khung và DemoStage bỏ qua headline — khi đó chữ trong chính demo (mục 1) phải mang thông điệp.
+   Demo ít chữ (sóng, cloner, hạt…) ở 16:9 → tự thêm một khối chữ (tiêu đề ngắn từ câu của ý) ở góc trên trái hoặc
+   giữa trên, ngoài `DesignStage`, trong vùng an toàn (mục 7), cỡ 56–80 px.
+
+Dò chữ còn sót (bắt buộc, chạy lại tới khi `SẠCH`):
+
+```
+PY ROOT/scripts/lint_cards.py --job JOB
+```
+
+Script quét `shots/S*.tsx` và các file thẻ mà cảnh thực sự import, báo: `CHU_LA` (từ Latin không có trong kịch bản,
+chữ Trung/Nhật), `SO_LIEU` (số không có trong kịch bản; số nguyên ≤ 12 đứng riêng được phép), `LAP_CHU` (chữ lặp),
+`THUONG_HIEU`, `ANH_MAU`. Từ hợp lệ không có trong kịch bản (tên riêng, thuật ngữ) → thêm vào `JOB/lint_allow.txt`
+(mỗi dòng một từ, `# lý do`). Chuỗi không hiển thị (khoá nội bộ, mảng của nhánh không chạy) → thêm chú thích cuối
+dòng `// lint-ok: lý do`. `vremake_cli.py done --step shotlist` từ chối khi lint chưa sạch. Lint chỉ bắt chữ trong mã;
+chữ vẽ sẵn trong ảnh và chữ tràn khung vẫn phải xem ảnh tĩnh (mục 6).
+
+DemoStage còn có các prop `zoom`, `bandY`, `bg`, `ink`, `accent`. Cảnh tự viết thì nhận `ShotProps` (`shot`, `sentences`
+tính từ đầu cảnh, `width`, `height`). Cảnh playwright dùng `ClipShot` mặc định, không cần đăng ký.
+Phụ đề, lời đọc và chuyển cảnh do khung `Remake` lo — **không** tự vẽ phụ đề trong cảnh.
+
+Kiểm kiểu: `cd JOB/remotion && npx tsc --noEmit`.
+
+## 6. Tự kiểm từng cảnh
+
+Xuất ảnh tĩnh giữa mỗi cảnh trong **một lần chạy** (bundle một lần), rồi **xem ảnh**:
+
+```
+node ROOT/scripts/render.mjs still --job JOB --at 2.5,6.1,9.0 --prefix v1     # → JOB/stills/v1-<giây>.png
+```
+
+Mốc nên chọn lúc demo đã hiện nội dung chính (khoảng 60–80% cảnh); xuất **mọi cảnh**, không chọn mẫu. Xem **từng
+ảnh** và sửa: chữ tràn/bị cắt, chồng lên phụ đề, chữ sai dấu, chữ lặp, chữ Anh/Trung còn sót (kể cả trong ảnh), số
+liệu không có trong lời, khung trống, còn Placeholder đỏ "CHƯA CÀI CẢNH". Sửa xong xuất lại với `--prefix` mới
+(`v2`, `v3`…) cho các cảnh đã sửa và xem lại.
+
+Làm tiếp một job dở ở bước này: chạy `vremake_cli.py status --job JOB` — mục **TIẾN ĐỘ** cho biết việc nào đã xong.
+
+## 7. Render và rà soát độc lập
+
+```
+PY ROOT/scripts/vremake_cli.py done --job JOB --step shotlist
+node ROOT/scripts/render.mjs --job JOB
+PY ROOT/scripts/vremake_cli.py report --job JOB
+PY ROOT/scripts/run_review.py --job JOB [--has-subagent]
+```
+
+`render.mjs` từ chối chạy nếu `check_shots.py` chưa đạt, `shotlist.json` đổi sau lần kiểm, hoặc còn cảnh chưa đăng ký.
+Có BGM (`job.json` → `bgm`) thì xuất thêm `final-nobgm.mp4`.
+
+Bước rà soát **không được bỏ**: chưa rà thì mục "Rà soát độc lập" trong `report.md` còn trống và `status` báo
+`BƯỚC TIẾP: review` chứ không `XONG`. Render lại sau khi rà → phải `report` và rà lại.
+
+`report` tạo `JOB/report.md` và trích khung giữa mỗi cảnh vào `JOB/review/`. `run_review.py` mở **phiên agent mới**
+(codex có đính kèm ảnh, hoặc claude) chấm theo `SC/references/final-review.md` + các điểm bắt buộc (tiếng Việt đúng dấu,
+không lộ thương hiệu mẫu, hình khớp lời, không lặp thẻ, bố cục hợp khung); kết quả vào `JOB/review.json` và mục
+"Rà soát độc lập" của `report.md`.
+
+- Agent có subagent: `--has-subagent` → script báo cần subagent; chạy `--print-prompt`, giao **nguyên văn** cho một
+  subagent mới (cho nó xem các ảnh `JOB/review/*.jpg`), lưu câu trả lời vào file rồi `--from-file <file>`.
+- Thoát 1 (có lỗi `NẶNG`) → sửa, render lại, `report`, rà lại. Tối đa 3 vòng; vẫn còn lỗi nặng thì báo người dùng
+  kèm danh sách lỗi. Góp ý "nhẹ" ghi trong báo cáo, không bắt buộc sửa.

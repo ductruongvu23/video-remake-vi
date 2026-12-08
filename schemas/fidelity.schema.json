@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["verdict", "missing_from_ideas", "items", "extra_content", "verifier", "round"],
+  "properties": {
+    "verdict": {"enum": ["PASS", "FAIL"]},
+    "missing_from_ideas": {"type": "array", "items": {"type": "string"}},
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["idea_id", "status", "source_quote", "script_quote", "note"],
+        "properties": {
+          "idea_id": {"type": "string", "pattern": "^I\\d{2,3}$"},
+          "status": {"enum": ["khop", "thieu", "sai_nghia", "them_that"]},
+          "source_quote": {"type": "string"},
+          "script_quote": {"type": "string"},
+          "note": {"type": "string"}
+        }
+      }
+    },
+    "extra_content": {"type": "array", "items": {"type": "string"}},
+    "verifier": {"type": "string"},
+    "round": {"type": "integer", "minimum": 1}
+  }
+}

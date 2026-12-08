@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["language", "duration", "segments"],
+  "properties": {
+    "language": {"type": "string", "minLength": 2},
+    "duration": {"type": "number", "minimum": 0},
+    "segments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "start", "end", "text", "avg_logprob", "flags"],
+        "properties": {
+          "id": {"type": "integer"},
+          "start": {"type": "number", "minimum": 0},
+          "end": {"type": "number", "minimum": 0},
+          "text": {"type": "string"},
+          "avg_logprob": {"type": "number"},
+          "flags": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    }
+  }
+}

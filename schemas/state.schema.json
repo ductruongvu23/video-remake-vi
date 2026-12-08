@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["steps"],
+  "properties": {
+    "steps": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["inputs", "outputs", "done_at"],
+        "properties": {
+          "inputs": {"type": "object", "additionalProperties": {"type": "string"}},
+          "outputs": {"type": "object", "additionalProperties": {"type": "string"}},
+          "done_at": {"type": "string"}
+        }
+      }
+    }
+  }
+}
