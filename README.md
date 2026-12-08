@@ -126,6 +126,56 @@ Skill đã qua 6 lượt nghiệm thu trên 3 video thật (2 khung 9:16, 1 khun
 Codex chạy; cả 6 lượt đạt **8/8 tiêu chí** khi chấm độc lập (giữ ý, ngôn ngữ, giọng đọc, hình ảnh, không lặp thẻ,
 cổng kiểm ý, rà soát, tài liệu). Chi tiết: [test-report.md](test-report.md).
 
+## Mức độ giống bản gốc
+
+Đo trên 7 lượt chạy thật (6 lượt nghiệm thu + 1 lượt chạy thử), 3 video nguồn: hai video tiếng Việt (2:46 và 1:30)
+và một video tiếng Anh (0:30).
+
+### Lời thoại: giữ ý, không chép chữ
+
+| Lượt | Nguồn | Ý giữ được | Trùng chữ với lời gốc | Từ vựng gốc còn lại | Số từ (mới / gốc) | Thời lượng (mới / gốc) |
+|---|---|---|---|---|---|---|
+| A1 | Việt, 2:46 | **48/48** | 77% | 83% | 0,92 | 1,01 |
+| C1 | Việt, 2:46 | **59/59** | 61% | 75% | 0,99 | 1,11 |
+| Thử | Việt, 2:46 | **54/54** | 68% | 79% | 1,01 | 1,10 |
+| A2 | Việt, 1:30 | **31/31** | 55% | 58% | 0,87 | 0,92 |
+| C2 | Việt, 1:30 | **35/35** | 48% | 59% | 1,01 | 1,02 |
+| A3 | Anh, 0:30 | **9/9** | — (dịch) | — | 1,22 | 0,94 |
+| C3 | Anh, 0:30 | **10/10** | — (dịch) | — | 1,38 | 1,05 |
+
+- **Ý giữ được**: số ý của video gốc có mặt trong kịch bản mới, **đúng nghĩa và đúng thứ tự**. Một phiên agent độc lập
+  đối chiếu từng ý (trích lời gốc ↔ trích lời mới); cả 7 lượt đều **100%**, không ý nào thiếu, sai hay thêm. Cổng này
+  cũng được thử phá: xoá một ý khỏi kịch bản thì cả 6 lượt nghiệm thu đều bị chặn lại.
+- **Trùng chữ**: tỉ lệ chuỗi từ giống nhau giữa lời gốc và lời mới (so khớp theo thứ tự từ). Với nguồn tiếng Việt,
+  48–77%: câu được **viết lại** cho gọn và rõ, giữ thuật ngữ và tên riêng, không chép nguyên văn. Nguồn tiếng Anh thì là
+  bản dịch nên không so được.
+- **Độ dài**: lời mới dài 0,87–1,38 lần lời gốc (tiếng Việt thường cần nhiều từ hơn tiếng Anh); thời lượng video mới
+  bằng 0,92–1,11 lần bản gốc.
+
+### Giọng đọc
+
+- Giọng có sẵn của VieNeu-TTS (không nhái giọng người trong video gốc), tốc độ **1,12** ở cả 7 lượt.
+- Âm lượng **−14,1 đến −14,7 LUFS** (mục tiêu −14 LUFS, mức chuẩn hoá phổ biến của các nền tảng video trực tuyến).
+
+### Hình ảnh: dựng mới hoàn toàn
+
+| Lượt | Khung | Độ phân giải | Số cảnh | Thẻ animation khác nhau | Cảnh liền nhau trùng chuyển cảnh | Rà soát cuối (nặng / nhẹ) |
+|---|---|---|---|---|---|---|
+| A1 | 9:16 | 1080×1920, 60 fps | 48 | 48/48 | 0 | 0 / 14 |
+| C1 | 9:16 | 1080×1920, 60 fps | 53 | 53/53 | 0 | 2 / 9 |
+| Thử | 9:16 | 1080×1920, 60 fps | 48 | 48/48 | 0 | 0* / 13 |
+| A2 | 16:9 | 1920×1080, 60 fps | 28 | 28/28 | 0 | 0 / 17 |
+| C2 | 16:9 | 1920×1080, 60 fps | 28 | 28/28 | 0 | 0 / 7 |
+| A3 | 9:16 | 1080×1920, 60 fps | 8 | 8/8 | 0 | 0 / 4 |
+| C3 | 9:16 | 1080×1920, 60 fps | 9 | 9/9 | 0 | 0 / 4 |
+
+- **Không dùng lại khung hình nào của video gốc**: mọi cảnh là motion graphics dựng mới từ thư viện video-shotcraft, chữ
+  trên hình là tiếng Việt lấy từ kịch bản. Video gốc chỉ dùng để lấy lời và bằng chứng thời điểm.
+- Mỗi cảnh một thẻ animation riêng, không lặp trong cùng video; hai cảnh liền nhau không dùng cùng kiểu chuyển cảnh.
+- "Nặng" là lỗi phải sửa trước khi giao (sai nội dung, chữ sai dấu, lộ chữ/biểu tượng của mẫu, chữ bị cắt); "nhẹ" là
+  góp ý thẩm mỹ. C1 dừng ở giới hạn 3 vòng rà với 2 lỗi nặng còn lại. *Lượt thử: 4 lỗi nặng của các vòng rà đã được
+  sửa và kiểm bằng ảnh tĩnh, chưa rà lại lần cuối.
+
 Giới hạn đã biết:
 
 - Rà soát xem ảnh tĩnh giữa mỗi cảnh, không nghe lại giọng đọc.
