@@ -1,8 +1,8 @@
 """Giao việc sửa cảnh (compose mục 5–6) cho PHIÊN CON theo lô — phiên chính không phải đọc mã từng thẻ.
 
     python scripts/compose_batch.py --job JOB --split [--size 8]           # gợi ý chia lô: S01-S08, S09-S16…
-    python scripts/compose_batch.py --job JOB --shots S01-S08 --print-prompt  # đề bài cho subagent (giao nguyên văn)
-    python scripts/compose_batch.py --job JOB --shots S01-S08 --run           # tự mở phiên codex mới (được sửa file)
+    python scripts/compose_batch.py --job JOB --shots S01-S08 --print-prompt > JOB/batch-S01-S08.prompt.md  # cho subagent
+    python scripts/compose_batch.py --job JOB --shots S01-S08 --run [--runner auto|codex|claude]  # tự mở phiên con
 
 Vì sao: mỗi lệnh agent chạy đều đọc lại toàn bộ ngữ cảnh. Sửa 40–50 cảnh trong một phiên làm ngữ cảnh phình tới
 ~400k token và bị đọc lại hàng trăm lần. Mỗi phiên con bắt đầu gọn (~30k), sửa xong một lô rồi chỉ trả vài dòng.
@@ -109,7 +109,9 @@ def main() -> int:
     ap.add_argument("--split", action="store_true", help="gợi ý chia lô theo shotlist")
     ap.add_argument("--size", type=int, default=8)
     ap.add_argument("--print-prompt", action="store_true")
-    ap.add_argument("--run", action="store_true", help="mở phiên codex mới, được sửa file trong job")
+    ap.add_argument("--run", action="store_true", help="mở phiên con mới (codex hoặc claude), được sửa file trong job")
+    ap.add_argument("--runner", choices=["auto", "codex", "claude"], default="auto",
+                    help="auto: codex trước, rỗng/hết quota thì claude -p (model: VREMAKE_BATCH_MODEL, mặc định sonnet)")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     job = a.job.resolve()
@@ -124,19 +126,55 @@ def main() -> int:
     if a.print_prompt or not a.run:
         print(prompt)
         return 0
-    cfg = config.load()
-    if not cfg.get("codex_cmd"):
-        print("Không có codex để mở phiên con — dùng subagent: --print-prompt rồi giao nguyên văn.")
+    runners = runner_cmds(config.load(), job, a.runner)
+    if not runners:
+        print("Không có codex/claude để mở phiên con — dùng subagent: --print-prompt rồi giao cho subagent.")
         return 2
-    cmd = [*cfg["codex_cmd"], "exec", "--skip-git-repo-check", "--sandbox", "workspace-write", "-C", str(job), "-"]
     log = job / f"batch-{a.shots.replace(',', '_')}.log"
-    r = subprocess.run(cmd, input=prompt.encode("utf-8"), capture_output=True, timeout=TIMEOUT, cwd=job)
-    out = r.stdout.decode("utf-8", "replace")
-    log.write_text(out + "\n--- stderr ---\n" + r.stderr.decode("utf-8", "replace"), encoding="utf-8")
-    tail = [x for x in out.strip().splitlines() if x.strip()][-14:]
-    print("\n".join(tail))
+    parts, rc = [], 1
+    for kind, cmd in runners:
+        try:
+            r = subprocess.run(cmd, input=prompt.encode("utf-8"), capture_output=True, timeout=TIMEOUT, cwd=job)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            parts.append(f"=== {kind}: {e}")
+            continue
+        out = r.stdout.decode("utf-8", "replace")
+        err = r.stderr.decode("utf-8", "replace")
+        parts.append(f"=== {kind} (mã {r.returncode})\n{out}\n--- stderr ---\n{err}")
+        if out.strip() and not quota_hit(out + err):
+            rc = 0 if r.returncode == 0 else 1
+            tail = [x for x in out.strip().splitlines() if x.strip()][-14:]
+            print(f"[{kind}]\n" + "\n".join(tail))
+            break
+        print(f"Phiên con {kind} không chạy được (rỗng/hết quota) — thử lối kế tiếp.")
+    log.write_text("\n".join(parts), encoding="utf-8")
     print(f"(log đầy đủ: {log})")
-    return 0 if r.returncode == 0 else 1
+    return rc
+
+
+_QUOTA = re.compile(r"usage limit|rate limit|quota|exceeded your|credit balance", re.I)
+
+
+def quota_hit(text: str) -> bool:
+    return bool(_QUOTA.search(text[-4000:]))
+
+
+def runner_cmds(cfg: dict, job: Path, pref: str) -> list[tuple[str, list[str]]]:
+    """Lệnh mở phiên con theo thứ tự thử. auto: codex trước, hết quota/rỗng thì claude."""
+    out = []
+    if cfg.get("codex_cmd") and pref in ("auto", "codex"):
+        # Ảnh tự kiểm (render.mjs still) cần tải font Google → sandbox phải cho mạng (lượt chạy thật 2026-12-08:
+        # ERR_NETWORK_ACCESS_DENIED khi thiếu cờ này).
+        out.append(("codex", [*cfg["codex_cmd"], "exec", "--skip-git-repo-check", "--sandbox", "workspace-write",
+                              "-c", "sandbox_workspace_write.network_access=true", "-C", str(job), "-"]))
+    if cfg.get("claude_cmd") and pref in ("auto", "claude"):
+        import os
+        model = os.environ.get("VREMAKE_BATCH_MODEL", "sonnet")
+        # Chỉ cho sửa file và chạy lệnh trong job (lint, tsc, render still); không bỏ qua hỏi quyền toàn cục.
+        out.append(("claude", [*cfg["claude_cmd"], "-p", "--output-format", "text", "--model", model,
+                               "--permission-mode", "acceptEdits", "--add-dir", str(job),
+                               "--allowedTools", "Read,Edit,Write,Glob,Grep,Bash"]))
+    return out
 
 
 if __name__ == "__main__":

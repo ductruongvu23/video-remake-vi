@@ -260,21 +260,42 @@ def main() -> int:
         print("Cần subagent: chạy --print-prompt, giao nguyên văn cho subagent mới, rồi --from-file." if v.kind == "subagent"
               else "Không có cách mở phiên mới (codex/claude). Cài một CLI agent hoặc dùng subagent.")
         return 2
-    cmd = list(v.cmd)
-    attached = v.kind == "codex"
-    if attached:  # codex exec -i ảnh... -  (prompt qua stdin)
-        cmd = cmd[:-1] + [x for p in review_images(job, changed) for x in ("-i", str(p))] + ["-"]
-    prompt = prompt_for(attached)
+    runs = [(v.kind, list(v.cmd))]
+    cfg = config.load()
+    if v.kind == "codex" and cfg.get("claude_cmd"):
+        # Codex hết quota thường trả rỗng → tự chuyển sang claude (đọc ảnh bằng công cụ Read, không đính kèm).
+        runs.append(("claude", claude_review_cmd(cfg["claude_cmd"])))
+    elif v.kind == "claude":
+        runs = [("claude", claude_review_cmd(cfg.get("claude_cmd") or v.cmd[:1]))]
     last = ""
-    for _ in range(2):
-        r = subprocess.run(cmd, input=prompt.encode("utf-8"), capture_output=True, timeout=TIMEOUT, cwd=job)
-        last = r.stdout.decode("utf-8", "replace")
-        try:
-            return write(job, extract(last), v.kind, changed, prev)
-        except ValueError:
-            continue
+    for kind, cmd in runs:
+        attached = kind == "codex"
+        if attached:  # codex exec -i ảnh... -  (prompt qua stdin)
+            cmd = cmd[:-1] + [x for p in review_images(job, changed) for x in ("-i", str(p))] + ["-"]
+        prompt = prompt_for(attached)
+        for _ in range(2):
+            try:
+                r = subprocess.run(cmd, input=prompt.encode("utf-8"), capture_output=True, timeout=TIMEOUT, cwd=job)
+            except (OSError, subprocess.TimeoutExpired) as e:
+                last = f"{kind}: {e}"
+                break
+            last = r.stdout.decode("utf-8", "replace")
+            if not last.strip():  # rỗng (hết quota, lỗi đăng nhập) → thử lối kế tiếp, không thử lại cùng lối
+                last = f"{kind} trả rỗng; stderr: " + r.stderr.decode("utf-8", "replace")[-600:]
+                break
+            try:
+                return write(job, extract(last), kind, changed, prev)
+            except ValueError:
+                continue
+        if len(runs) > 1 and kind != runs[-1][0]:
+            print(f"Phiên rà {kind} không dùng được — chuyển sang {runs[-1][0]}.")
     print("Phiên rà không trả JSON hợp lệ:\n" + last[-2000:])
     return 2
+
+
+def claude_review_cmd(base: list[str]) -> list[str]:
+    """claude -p chỉ được đọc (xem ảnh review/*.jpg), không sửa file."""
+    return [*base, "-p", "--output-format", "text", "--allowedTools", "Read,Glob"]
 
 
 if __name__ == "__main__":

@@ -124,8 +124,11 @@ PY ROOT/scripts/compose_batch.py --job JOB --shots S01-S08 --print-prompt
   cho một subagent mới yêu cầu **trỏ tới file** ("đọc toàn văn file …, nội dung là toàn bộ việc của bạn") kèm 1–2 câu
   về chủ đề video — không dán đề bài vào phiên chính. Chạy tối đa 2 lô song song (các lô không đụng file của nhau);
   Sonnet làm lô đủ tốt. Phiên chính **không mở** mã thẻ — chỉ đọc vài dòng báo cáo của phiên con.
-- Không có subagent nhưng có codex: `compose_batch.py --job JOB --shots S01-S08 --run` (mở phiên codex mới được sửa
-  file trong job, in phần cuối câu trả lời; log đầy đủ ở `JOB/batch-*.log`). Chạy lần lượt từng lô.
+- Không có subagent nhưng có CLI agent: `compose_batch.py --job JOB --shots S01-S08 --run` mở phiên con mới được sửa
+  file trong job (in phần cuối câu trả lời; log đầy đủ ở `JOB/batch-*.log`). `--runner auto` (mặc định) thử codex
+  trước (sandbox cho mạng để tải font khi chụp ảnh), codex trả rỗng/hết quota thì tự chuyển `claude -p` (model
+  `VREMAKE_BATCH_MODEL`, mặc định `sonnet`; chỉ được sửa file và chạy lệnh trong job). Ép một lối: `--runner claude`.
+  Chạy lần lượt từng lô.
 - Không có cả hai: tự làm từng lô theo đề bài đó, dùng các lệnh `--shots` để output gọn.
 
 Phiên con báo "còn …" hoặc cần đổi thẻ → phiên chính quyết rồi giao lại lô nhỏ hơn (chỉ cảnh đó). Xong mọi lô thì
@@ -196,6 +199,12 @@ node ROOT/scripts/render.mjs still --job JOB --shots all --prefix v1
 #   → JOB/stills/v1-S01.png … (mỗi cảnh ở 70% thời lượng, đổi bằng --pos) + JOB/stills/v1-sheet-1.jpg, -2.jpg …
 ```
 
+- Ảnh ở 70% mà mờ/nhoè hay nửa cảnh này nửa cảnh kia thường là đang **chuyển cảnh** hoặc camera đang bay, không phải lỗi:
+  chụp thêm `--pos 0.5` (hoặc `--at <giây>`) cho cảnh đó trước khi sửa.
+- Chữ mono (terminal, mã) phải là **JetBrains Mono** (DemoStage đã nạp bản có `vietnamese`; `import_card.py` đặt nó lên
+  đầu chuỗi font). Tự viết `fontFamily: 'monospace'`/`Menlo`/`Courier` thì mất dấu móc Ư/Ơ → luôn ghi
+  `'"JetBrains Mono", monospace'`.
+
 Xem **các bảng gộp** `v1-sheet-*.jpg` (6 cảnh một tấm, nhãn vàng là tên cảnh) — ít ảnh hơn hẳn mở từng ảnh. Cảnh nào
 nghi có chữ nhỏ sai thì mới mở ảnh lẻ `v1-<cảnh>.png`. Sửa xong chỉ chụp lại các cảnh đã sửa: `--shots S03,S07 --prefix v2`.
 
@@ -235,6 +244,9 @@ transitions, types — lần từ `src/index.ts`, không qua `shots/index.ts`) �
 
 **Chạy render ở tiền cảnh, đợi xong** (đặt timeout của lệnh ≥ 20 phút). Lệnh chỉ in một dòng tóm tắt; tiến độ ở
 `JOB/render.log`. Không chạy nền rồi hỏi tiến độ nhiều lần — mỗi lần hỏi là một lượt đọc lại cả ngữ cảnh.
+**Không** chuyển hướng output của lệnh vào `JOB/render.log` (`> render.log`, `Tee-Object`): script tự ghi file đó, hai
+bên cùng mở → `EBUSY`, render dừng. Cần lưu output thì ghi ra file khác. Agent có giới hạn thời gian một lệnh (vd. 10 phút)
+mà render lâu hơn → chạy nền một lần rồi đợi thông báo xong, không hỏi tiến độ.
 
 Bước rà soát **không được bỏ**: chưa rà thì mục "Rà soát độc lập" trong `report.md` còn trống và `status` báo
 `BƯỚC TIẾP: review` chứ không `XONG`. Render lại sau khi rà → phải `report` và rà lại.
