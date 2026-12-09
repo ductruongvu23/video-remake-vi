@@ -79,7 +79,7 @@ def build_prompt(job: Path, shots: set[str]) -> str:
 Job: {job}. Tỉ lệ khung: {sl['aspect']}. Bảng màu/font: đọc {job / 'design.md'}.
 
 ## Nhiệm vụ
-Sửa các cảnh sau cho đúng quy tắc ở {ROOT / 'skills/compose/SKILL.md'} — đọc **mục 5 (các điểm 1–8)** và **mục 6**
+Sửa các cảnh sau cho đúng quy tắc ở {ROOT / 'skills/compose/SKILL.md'} — đọc **mục 5 (các điểm 1–9)** và **mục 6**
 trước khi sửa. Mở file thẻ đọc toàn văn trước khi chỉnh cảnh dùng thẻ đó.
 
 {chr(10).join(rows)}

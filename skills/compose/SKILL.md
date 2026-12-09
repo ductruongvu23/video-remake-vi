@@ -160,6 +160,19 @@ phiên chính chạy `lint_cards.py --job JOB` (toàn bộ), `tsc`, rồi mục 
    Ở **16:9** demo phủ kín khung và DemoStage bỏ qua headline — khi đó chữ trong chính demo (mục 1) phải mang thông điệp.
    Demo ít chữ (sóng, cloner, hạt…) ở 16:9 → tự thêm một khối chữ (tiêu đề ngắn từ câu của ý) ở góc trên trái hoặc
    giữa trên, ngoài `DesignStage`, trong vùng an toàn (mục 7), cỡ 56–80 px.
+9. **Khung dọc 9:16 / 1:1 — đừng để dải demo 16:9 lọt thỏm giữa màn hình** (zoom 1 chỉ cao ~608 px, trên dưới trống,
+   chữ nhỏ). Mỗi cảnh:
+   - `zoom` 1.3–1.7 cho nội dung chính phủ gần hết bề ngang (lề ≥ 40 px, không cắt chữ). Cao dải = 608 × zoom; đáy dải
+     `1920·bandY + dải/2` ≤ 1400 (phụ đề ở dưới). `bandY` 0.43–0.50. Hàng ngang quá rộng để phóng → xếp lại trong thẻ
+     (3 thẻ ngang → 3 hàng dọc, tài liệu trên + nút dưới…), không để bị cắt.
+   - `pageBg` = màu nền thẻ (thẻ sáng → kèm `ink` tối cho tiêu đề): trang liền với thẻ, không thành băng sáng cắt ngang.
+     Mép trên/dưới dải tự mờ dần; thẻ có khối tối đè lên mép dải → canh cả khối vào trong dải hoặc đổi tông cho liền.
+   - Tiêu đề `headline` bám ngay trên dải. Thẻ có sẵn tiêu đề cùng chữ (thêm ở bước 16:9 cho khung ngang) → bỏ một
+     trong hai ở khung dọc; thẻ mà dòng tiêu đề là chính hiệu ứng (gạch chân, gõ chữ) → bỏ `headline`.
+   - Chữ nhỏ nhất sau phóng ≥ ~24 px trên khung 1080 (≈ 24 / (0,5625 × zoom) px trong toạ độ thẻ).
+   Video đã dựng 16:9 mà muốn thêm bản dọc: chép job sang thư mục mới (bỏ `segments`, `stills`, `review`, `final.mp4`),
+   đặt `aspect` = `9:16` trong `job.json` và `shotlist.json`, chạy lại `new_project.py`, rồi chỉnh các cảnh theo mục này
+   bằng phiên con theo lô. Lời đọc, timing và kiểm ý giữ nguyên.
 
 Dò chữ còn sót (bắt buộc, chạy lại tới khi `SẠCH`):
 
@@ -176,7 +189,7 @@ chữ Trung/Nhật), `SO_LIEU` (số không có trong kịch bản; số nguyên
 dòng `// lint-ok: lý do`. `vremake_cli.py done --step shotlist` từ chối khi lint chưa sạch. Lint chỉ bắt chữ trong mã;
 chữ vẽ sẵn trong ảnh và chữ tràn khung vẫn phải xem ảnh tĩnh (mục 6).
 
-DemoStage còn có các prop `zoom`, `bandY`, `bg`, `ink`, `accent`. Cảnh tự viết thì nhận `ShotProps` (`shot`, `sentences`
+DemoStage còn có các prop `zoom`, `bandY`, `bg`, `ink`, `accent`, `pageBg`. Cảnh tự viết thì nhận `ShotProps` (`shot`, `sentences`
 tính từ đầu cảnh, `width`, `height`). Cảnh playwright dùng `ClipShot` mặc định, không cần đăng ký.
 Phụ đề, lời đọc và chuyển cảnh do khung `Remake` lo — **không** tự vẽ phụ đề trong cảnh.
 

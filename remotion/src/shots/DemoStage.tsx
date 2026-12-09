@@ -26,6 +26,8 @@ export type DemoStageProps = ShotProps & {
   bandY?: number;
   /** Phóng to dải demo (khung dọc), cắt bớt hai bên. 1 = vừa khít chiều ngang. */
   zoom?: number;
+  /** Màu nền cả trang ở khung dọc (mặc định = bg). Đặt bằng màu nền thẻ để dải demo liền với trang. */
+  pageBg?: string;
   children: React.ReactNode;
 };
 
@@ -35,7 +37,7 @@ export type DemoStageProps = ShotProps & {
  * - 9:16 / 1:1: dải demo vừa chiều ngang (có thể zoom), tiêu đề tiếng Việt cỡ lớn ở trên, chừa 20% dưới cho phụ đề.
  */
 export const DemoStage: React.FC<DemoStageProps> = ({ shot, width, height, demoFrames, headline, kicker,
-  bg = '#0e1116', ink = '#f4f1ea', accent = '#ff8a3d', bandY = 0.5, zoom = 1, children }) => {
+  bg = '#0e1116', ink = '#f4f1ea', accent = '#ff8a3d', bandY = 0.5, zoom = 1, pageBg, children }) => {
   const { fps } = useVideoConfig();
   const inset = useLogoInset(); // logo góc trên → tiêu đề chừa chỗ bên đó
   const shotDemoFrames = (shot.end - shot.start) * 30;
@@ -52,12 +54,22 @@ export const DemoStage: React.FC<DemoStageProps> = ({ shot, width, height, demoF
   );
   if (landscape) return <AbsoluteFill style={{ background: bg, overflow: 'hidden' }}>{stage}</AbsoluteFill>;
   const fs = Math.round(width * 0.074);
+  // Khung dọc: mép trên/dưới dải demo mờ dần vào nền (không còn vạch cắt cứng), nền trang lấy màu nền thẻ (pageBg).
+  const fade = Math.round(bandH * 0.12);
+  const mask = `linear-gradient(to bottom, transparent 0, #000 ${fade}px, #000 ${bandH - fade}px, transparent ${bandH}px)`;
   return (
-    <AbsoluteFill style={{ background: bg, overflow: 'hidden' }}>
-      {stage}
+    <AbsoluteFill style={{ background: pageBg ?? bg, overflow: 'hidden' }}>
+      <div style={{ position: 'absolute', left: 0, right: 0, top, height: bandH, WebkitMaskImage: mask, maskImage: mask,
+        overflow: 'hidden' }}>
+        <div style={{ position: 'absolute', left: (width - 1920 * scale) / 2, top: 0, width: 1920, height: 1080,
+          transform: `scale(${scale})`, transformOrigin: '0 0', overflow: 'hidden' }}>
+          <DemoClock.Provider value={{ speed, demoFrames }}>{children}</DemoClock.Provider>
+        </div>
+      </div>
       {headline && (
-        <div style={{ position: 'absolute', left: Math.max(width * 0.08, inset.left), right: Math.max(width * 0.08, inset.right), top: height * 0.075,
-          maxHeight: Math.max(0, top - height * 0.09), fontFamily, color: ink }}>
+        // Tiêu đề bám ngay trên dải demo (không treo ở mép trên, để khỏi hở khoảng trống lớn).
+        <div style={{ position: 'absolute', left: Math.max(width * 0.08, inset.left), right: Math.max(width * 0.08, inset.right),
+          bottom: height - top - fade * 0.4 + height * 0.02, maxHeight: Math.max(0, top - height * 0.06), fontFamily, color: ink }}>
           {kicker && (
             <div style={{ fontSize: fs * 0.38, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase',
               color: accent, marginBottom: fs * 0.3 }}>{kicker}</div>

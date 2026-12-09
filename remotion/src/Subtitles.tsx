@@ -31,7 +31,10 @@ export const Subtitles: React.FC<{ sentences: Sentence[] }> = ({ sentences }) =>
           maxWidth: width * (portrait ? 0.86 : 0.72),
           padding: `${fontSize * 0.35}px ${fontSize * 0.6}px`,
           borderRadius: fontSize * 0.4,
-          background: 'rgba(8,10,14,0.72)',
+          // Nền gần đặc + viền mảnh: trông giống nhau trên trang sáng lẫn trang tối (khung dọc đổi nền theo thẻ).
+          background: 'rgba(18,20,26,0.9)',
+          border: '1.5px solid rgba(255,255,255,0.14)',
+          boxShadow: '0 8px 28px rgba(0,0,0,0.28)',
           color: '#fff',
           fontFamily,
           fontWeight: 600,
