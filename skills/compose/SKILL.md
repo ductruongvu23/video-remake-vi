@@ -23,7 +23,8 @@ Những điều bắt buộc giữ:
   không hạ thông số được đánh dấu "已知坑 / 命门".
 - Hiệu ứng tất định: cấm `Math.random()` / `Date.now()`; dùng hàm ngẫu nhiên có seed của demo.
 
-Ghi `JOB/design.md`: bảng màu (nền, chữ, nhấn), font **hỗ trợ tiếng Việt** (mặc định Be Vietnam Pro qua
+Ghi `JOB/design.md` **trước khi chia lô** (phiên con đọc file này để thống nhất màu; thiếu thì mỗi lô tự chọn màu một
+kiểu): bảng màu (nền, chữ, nhấn), font **hỗ trợ tiếng Việt** (mặc định Be Vietnam Pro qua
 `@remotion/google-fonts/BeVietnamPro`, không dùng font của demo nếu thiếu dấu tiếng Việt), lý do chọn theo chủ đề video.
 
 ## 2. Phân cảnh → `JOB/shotlist.json`
@@ -39,7 +40,8 @@ khái niệm, kết luận) rồi chọn thẻ:
 PY ROOT/scripts/card_index.py --job JOB [--category data|typography|camera|effects|interaction|ui-entrance|...]
 ```
 
-Bảng chỉ liệt kê thẻ **chưa dùng**. Chọn thẻ hợp với nội dung và năng lượng (mở đầu và kết mạnh, giữa có nhịp nghỉ).
+Bảng chỉ liệt kê thẻ **chưa dùng**. Bảng dài (~120 thẻ, ~30 KB) → ghi ra file (`> JOB/cards.md`) rồi chỉ in cột tên, loại
+và vài chữ đầu cột công dụng để chọn; đừng cắt dòng khi ghi file (cột `styles` cần cho `style_key`). Chọn thẻ hợp với nội dung và năng lượng (mở đầu và kết mạnh, giữa có nhịp nghỉ).
 Mở file thẻ (cột `card file`, đường dẫn tương đối với `SC`) đọc **toàn văn**, rồi mở thư mục demo ở mục `参考实现`.
 
 Cấp gốc (schema `ROOT/schemas/shotlist.schema.json`): `{"aspect": <lấy từ job.json>, "fps": 60, "shots": [...]}`.
@@ -118,8 +120,10 @@ PY ROOT/scripts/compose_batch.py --job JOB --split                     # → S01
 PY ROOT/scripts/compose_batch.py --job JOB --shots S01-S08 --print-prompt
 ```
 
-- Có subagent (Claude Code…): giao **nguyên văn** đề bài của từng lô cho một subagent mới; chạy tối đa 2 lô song song
-  (các lô không đụng file của nhau). Phiên chính **không mở** mã thẻ — chỉ đọc vài dòng báo cáo của phiên con.
+- Có subagent (Claude Code…): ghi đề bài từng lô ra file (`--print-prompt > JOB/batch-S01-S08.prompt.md`) rồi giao
+  cho một subagent mới yêu cầu **trỏ tới file** ("đọc toàn văn file …, nội dung là toàn bộ việc của bạn") kèm 1–2 câu
+  về chủ đề video — không dán đề bài vào phiên chính. Chạy tối đa 2 lô song song (các lô không đụng file của nhau);
+  Sonnet làm lô đủ tốt. Phiên chính **không mở** mã thẻ — chỉ đọc vài dòng báo cáo của phiên con.
 - Không có subagent nhưng có codex: `compose_batch.py --job JOB --shots S01-S08 --run` (mở phiên codex mới được sửa
   file trong job, in phần cuối câu trả lời; log đầy đủ ở `JOB/batch-*.log`). Chạy lần lượt từng lô.
 - Không có cả hai: tự làm từng lô theo đề bài đó, dùng các lệnh `--shots` để output gọn.
@@ -127,6 +131,8 @@ PY ROOT/scripts/compose_batch.py --job JOB --shots S01-S08 --print-prompt
 Phiên con báo "còn …" hoặc cần đổi thẻ → phiên chính quyết rồi giao lại lô nhỏ hơn (chỉ cảnh đó). Xong mọi lô thì
 phiên chính chạy `lint_cards.py --job JOB` (toàn bộ), `tsc`, rồi mục 6.
 
+0. Không thêm mục "ngang hàng" mà lời không nêu: thẻ dạng hàng/lưới (3 thẻ, 4 ô…) mà lời chỉ có 2 thứ → bớt ô
+   (căn giữa phần còn lại), không bịa ô thứ ba và không lấy tiêu đề nhóm làm một ô. Không mượn chữ của ý sau.
 1. Mọi chữ hiển thị → tiếng Việt **lấy từ câu của ý đó** (rút gọn thành tiêu đề/nhãn, không bịa lệnh/URL mà video
    gốc không nêu). Chữ nằm ở **mọi chỗ**, không chỉ hằng `TEXT`: mảng menu/nav (`['Home','Inbox',…]`), danh sách
    `stats`/`tasks`/`rows`, nhãn tag, `label:`/`title:` trong object, chú thích trục, dòng terminal, chữ JSX giữa thẻ.
@@ -241,6 +247,12 @@ không lộ thương hiệu mẫu, hình khớp lời, không lặp thẻ, bố 
 
 - Agent có subagent: `--has-subagent` → script báo cần subagent; chạy `--print-prompt`, giao **nguyên văn** cho một
   subagent mới (cho nó xem các ảnh `JOB/review/*.jpg`), lưu câu trả lời vào file rồi `--from-file <file>`.
+- Giao đề bài rà soát cũng **trỏ tới file** (`--print-prompt > JOB/review_prompt.md`, subagent đọc file và tự mở ảnh),
+  không dán vào phiên chính.
+- Người rà xem **khung giữa cảnh** (`review/<cảnh>.jpg`). Nội dung chính của cảnh phải hiện đủ trước ~45% thời lượng;
+  sửa cảnh thì chụp kiểm ở **hai mốc** `--pos 0.5` và `--pos 0.9` (chỉ xem 0.9 thì lỗi giữa cảnh còn nguyên — lần nghiệm
+  thu trước mất một vòng rà vì vậy). Cảnh cố ý đi lần lượt qua nhiều khung theo lời (vd. 3 cửa sổ terminal) → nói rõ
+  trong yêu cầu cho người rà để khỏi bị chấm "thiếu ý", hoặc cho các khung cùng hiện từ giữa cảnh.
 - Thoát 1 (có lỗi `NẶNG`) → sửa **đúng các cảnh bị báo** (lô nhỏ cho phiên con nếu nhiều cảnh), `render.mjs` (chỉ
   render lại đoạn đổi), `report`, rồi `run_review.py`: từ vòng 2 script **chỉ đưa các đoạn đã đổi** cho người rà, kèm lỗi
   cũ của chúng, và giữ nguyên kết quả của các cảnh không đổi (`--full` để rà lại toàn bộ). Tối đa 3 vòng; vẫn còn lỗi

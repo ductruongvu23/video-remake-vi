@@ -77,7 +77,12 @@ Render xong mà chưa rà → `status` báo `BƯỚC TIẾP: review`.
 (đo trên một video 3 phút: bước dựng–render–rà chiếm ~95%). Ở bước dựng làm đúng theo compose SKILL.md: sửa cảnh theo
 lô bằng phiên con (`compose_batch.py`), lệnh gộp (`import_card.py --all`, `still --shots` + bảng gộp), render theo đoạn
 (chỉ render lại cảnh đã sửa), rà soát từ vòng 2 chỉ xem cảnh đã sửa; lệnh dài chạy tiền cảnh tới khi xong, không hỏi
-tiến độ; không in nguyên file lớn ra màn hình.
+tiến độ; không in nguyên file lớn ra màn hình. Giao việc cho subagent (chấm ý, sửa lô, rà soát) bằng cách **trỏ tới
+file đề bài** (`--print-prompt > JOB/….md`, subagent tự đọc) thay vì dán đề bài vào phiên chính — mỗi đề bài 6–40 KB
+dán vào sẽ bị đọc lại ở mọi lượt sau; subagent dùng model rẻ (Sonnet) là đủ.
+
+Người dùng hỏi kịch bản giống gốc bao nhiêu %, hoặc muốn "giữ ý nhưng nói khác, còn ~X%" → `scripts/similarity.py`
+(xem faithful-rewrite SKILL.md, Bước 2).
 
 ## 3. Điểm dừng bắt buộc (dừng và hỏi người dùng, không tự quyết)
 

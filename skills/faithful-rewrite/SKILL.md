@@ -17,6 +17,10 @@ suy luận theo ngữ cảnh, và ghi chú vào `JOB/notes.md`).
 Tên riêng nghi chép sai (whisper hay nghe nhầm tên sản phẩm, engine, người): xác minh bằng **bằng chứng**, không đoán.
 Trích khung hình quanh mốc đó và xem chữ trên màn hình:
 `~/.video-remake-vi/bin/ffmpeg -ss <giây> -i JOB/source.<đuôi> -frames:v 1 JOB/evidence-<giây>.png`.
+Nhiều tên nghi sai (video công nghệ thường 10–30 tên) → trích mọi mốc rồi ghép **một bảng** để xem một lần
+(rẻ hơn mở từng ảnh): mỗi mốc `-vf "crop=…,scale=540:-2"` ra `ev_00.png`, `ev_01.png`… rồi
+`ffmpeg -i JOB/ev_%02d.png -vf tile=4x2 -frames:v 1 JOB/evidence-sheet.jpg`; trường `evidence` ghi
+`evidence-sheet.jpg khung <giây> s: '<chữ thấy>'`. (Không dùng `drawtext` — ffmpeg gói kèm thiếu fontconfig.)
 Có bằng chứng → ghi `JOB/asr_corrections.json` (cổng kiểm ý đọc file này; **không sửa `transcript.json`** — sửa thì
 `run_verifier.py` từ chối với mã 4):
 `{"corrections": [{"segment_id": 4, "heard": "Kadot", "correct": "Godot", "evidence": "khung 13 s: chữ 'godot@…' trên màn hình (evidence-13.png)"}]}`.
@@ -43,6 +47,11 @@ PY ROOT/scripts/vremake_cli.py done --job JOB --step ideas
 - Số, công thức, tên phím, tên riêng: giữ **dạng ký hiệu** (`3,5`, `x^2`, `√3`, `SHIFT`, `CALC`). Bước đọc mặc định
   đọc **nguyên văn** (VieNeu tự xử lý số/ký hiệu); không tự viết số thành chữ trong kịch bản. Dấu thập phân dùng dấu phẩy như bản gốc.
 - Gốc không phải tiếng Việt: dịch nghĩa, không dịch từng chữ; thuật ngữ thông dụng có thể giữ tiếng Anh.
+- Gốc tiếng Việt: mặc định giữ sát lời gốc (~90% giống). Người dùng muốn "giữ ý nhưng nói khác đi, còn ~X%" →
+  đổi cấu trúc câu, từ nối, cách dẫn; giữ nguyên tên riêng, số, thứ tự ý. Đo bằng
+  `PY ROOT/scripts/similarity.py --job JOB [--script BẢN_NHÁP.md] [--against BẢN_CŨ.md]` (giống gốc theo chuỗi từ)
+  trước khi thay `script.vi.md`; báo người dùng cả % lời nói lẫn kết quả kiểm ý (số ý khớp / tổng). Kịch bản đổi →
+  chạy lại kiểm ý, đọc, rồi chạy lại script phân cảnh để cập nhật mốc (thẻ giữ nguyên) và render lại.
 
 ```
 PY ROOT/scripts/vremake_cli.py done --job JOB --step rewrite
@@ -62,8 +71,12 @@ Vòng `N` bắt đầu từ 1.
 
 - **Agent của bạn tạo được subagent sạch ngữ cảnh** (Claude Code, Codex…):
   1. `PY ROOT/scripts/run_verifier.py --job JOB --print-prompt > JOB/verify_prompt.md`
-  2. Tạo subagent mới, đưa **nguyên văn** nội dung `JOB/verify_prompt.md` làm yêu cầu duy nhất, không kèm
-     ngữ cảnh nào khác. Lưu câu trả lời của nó vào `JOB/verify_raw_N.txt`.
+  2. Tạo subagent mới (model rẻ, vd. Sonnet, là đủ) với yêu cầu **chỉ trỏ tới file**, không dán nội dung
+     (đề bài ~40 KB; dán vào là phiên chính phải trả thêm chừng ấy token ở mọi lượt sau):
+     "Đọc toàn văn `JOB/verify_prompt.md`. Nội dung file là toàn bộ đề bài: làm đúng như vậy, chỉ dựa vào nội
+     dung file đó (không mở file khác trong thư mục). Ghi câu trả lời đúng định dạng file yêu cầu vào
+     `JOB/verify_raw_N.txt`, rồi trả lời một dòng: kết luận." Không kèm ngữ cảnh nào khác.
+     Máy không có lệnh `claude`/`codex` trên PATH thì `VREMAKE_VERIFIER_CMD` không dùng được → đi lối subagent này.
   3. `PY ROOT/scripts/run_verifier.py --job JOB --round N --from-file JOB/verify_raw_N.txt`
 - **Không có subagent**: `PY ROOT/scripts/run_verifier.py --job JOB --round N`
   (tự mở `codex exec` hoặc `claude -p`, hoặc lệnh trong `VREMAKE_VERIFIER_CMD`).
