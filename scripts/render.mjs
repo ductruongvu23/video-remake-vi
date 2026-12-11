@@ -85,6 +85,17 @@ async function open(inputProps = props) {
   return { R, serveUrl, puppeteerInstance, comp };
 }
 
+// Bundle webpack của Remotion nằm trong thư mục tạm (~90 MB mỗi lần) và không tự xoá — lượt nghiệm thu 2026-12-09
+// để lại 289 thư mục ≈ 8 GB làm đầy ổ C. Xoá ngay khi dùng xong (chỉ đúng thư mục bundle trong tmp).
+function dropBundle(serveUrl) {
+  try {
+    const p = path.resolve(serveUrl);
+    if (path.basename(p).startsWith('remotion-webpack-bundle-') && !path.relative(os.tmpdir(), p).startsWith('..')) {
+      fs.rmSync(p, { recursive: true, force: true });
+    }
+  } catch { /* không quan trọng */ }
+}
+
 // ---- Thời điểm các cảnh (khớp Remake.tsx) ----
 const FPS = 60;
 const introF = Math.round((props.branding?.intro?.seconds ?? 0) * FPS);
@@ -130,6 +141,7 @@ if (mode === 'still') {
     await R.renderStill({ composition: comp, serveUrl, output: j.out, frame, inputProps: props, puppeteerInstance });
   }
   await puppeteerInstance.close({ silent: true });
+  dropBundle(serveUrl);
   console.log(`OK ${jobs.length} ảnh tĩnh trong ${path.join(job, 'stills')} (${prefix}-*)`);
   if (jobs.length > 1) {
     const sheetBase = path.join(job, 'stills', `${prefix}-sheet`);
@@ -275,6 +287,7 @@ async function renderAudio(name, p) {
 const audioMain = await renderAudio('audio', props);
 const audioNoBgm = props.bgm ? await renderAudio('audio-nobgm', { ...props, bgm: null }) : null;
 await puppeteerInstance.close({ silent: true });
+dropBundle(serveUrl);
 
 // ---- Ghép (không nén lại hình) ----
 const listPath = path.join(segDir, 'list.txt');

@@ -21,8 +21,23 @@ Có mục `ERR` → làm theo dòng `→` (thường là chạy lại `ROOT/inst
 
 ## 1. Tạo job
 
-Trước khi tạo job, hỏi người dùng **một lần, gộp trong một tin nhắn** (bỏ câu họ đã trả lời trong yêu cầu; có công cụ
-hỏi dạng lựa chọn thì dùng):
+**Hỏi rõ mọi thứ về video TRƯỚC khi làm bất cứ bước nào** (kể cả chép lời). Mỗi lần đổi ý sau khi đã dựng là làm lại
+cả loạt cảnh — lượt thật 2026-12-09 phải dựng lại giao diện 3 lần vì không hỏi phong cách từ đầu, tốn gấp ~3 lần token.
+Hỏi **một lần, gộp trong một tin nhắn** (bỏ câu họ đã trả lời trong yêu cầu; có công cụ hỏi dạng lựa chọn thì dùng,
+tối đa 4 câu mỗi lượt → chia 2 lượt liền nhau nếu cần), rồi tóm lại các lựa chọn thành một danh sách cho người dùng xác
+nhận trước khi chạy `init`:
+
+A. Nội dung
+- Lời: giữ sát gốc (~90% giống) hay **giữ ý nhưng nói khác** (bao nhiêu %, xem faithful-rewrite Bước 2)?
+- Độ dài: giữ nguyên hay rút còn khoảng bao nhiêu phút (rút thì gộp/bớt ý phụ, báo trước ý nào bỏ)?
+- Giọng đọc (mặc định "Hải Đăng") và tốc độ (1.10–1.15).
+B. Hình
+- **Phong cách giao diện** (nêu 3–4 hướng kèm mô tả, vd. tối terminal/dev; sáng tối giản kiểu slide; màu thương hiệu
+  lấy từ logo; sôi động kiểu TikTok) và màu chủ đạo. Ghi vào `JOB/design.md`.
+- Có cần **xem mẫu 2–3 cảnh** để duyệt phong cách trước khi dựng cả video không (khuyên có — rẻ hơn nhiều so với
+  dựng xong rồi làm lại).
+C. Kênh — các mục 1–5 dưới đây.
+D. Giao: cần thêm bản nhẹ / bản dưới 30 MB (gửi qua điện thoại, Zalo) không; xong có dọn file trung gian không (mục 4).
 
 1. Tỉ lệ khung: `9:16` (mặc định, TikTok/Reels/Shorts), `16:9` hoặc `1:1`; có nhạc nền không.
 2. Tên kênh (hiện ở intro/outro).
@@ -97,6 +112,15 @@ Người dùng hỏi kịch bản giống gốc bao nhiêu %, hoặc muốn "gi�
 Khi `status` báo `XONG`: gửi người dùng `JOB/final.mp4` (và `final-nobgm.mp4` nếu có), tóm tắt `JOB/report.md`
 (số ý, kết quả kiểm ý, tốc độ đọc, số thẻ animation, thông số video/âm thanh, nhận xét rà soát độc lập) và nói rõ
 điều gì chưa kiểm được (ví dụ: chưa ai nghe trực tiếp).
+
+**Bản gửi điện thoại/Zalo** thường giới hạn ~30 MB: nén giữ 1080p bằng hai lượt x264 (`-b:v` ≈ 26 MB×8 / số giây,
+trừ 128k tiếng) thay vì hạ xuống 720p.
+
+**Dọn sau khi chốt** (người dùng đã duyệt video, hoặc đã chọn dọn ở câu hỏi D):
+`PY ROOT/scripts/vremake_cli.py clean --job JOB [--deliver THƯ_MỤC_GIAO] [--deep] [--dry-run]` — xoá `segments/`,
+`stills/`, `review/`, log, ảnh bằng chứng, bundle Remotion cũ trong thư mục tạm (thường 300–600 MB mỗi job); giữ kịch
+bản, lời đọc, mã cảnh để còn sửa (sửa sau thì render lại toàn bộ một lần). `--deliver` chép `final*.mp4` ra ngoài rồi
+xoá bản trong job; `--deep` xoá thêm `source.*`, `audio.wav`. `render.mjs` đã tự xoá bundle của chính nó sau mỗi lần.
 
 **Người dùng muốn thêm nội dung sau khi đã xong** (vd. thêm đoạn hướng dẫn gần cuối): **không** sửa `script.vi.md`
 rồi đọc/render lại cả video. Dùng phần thêm — đọc riêng, render riêng, chèn vào `final.mp4` (compose SKILL.md mục 8):

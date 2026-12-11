@@ -8,6 +8,7 @@
     vremake_cli.py status --job JOB        # bước tiếp theo + skill con + lệnh
     vremake_cli.py done --job JOB --step ideas|rewrite|shotlist   # kiểm & đánh dấu bước agent tự làm
     vremake_cli.py report --job JOB        # sau render: report.md + khung rà soát, đánh dấu render xong
+    vremake_cli.py clean --job JOB [--deliver DIR] [--deep] [--dry-run]   # video đã chốt: dọn file trung gian
 """
 from __future__ import annotations
 
@@ -380,6 +381,69 @@ Bảng gộp: `review/sheets/sheet-1…{n_sheets}.jpg` (6 cảnh một tấm).
     return 0
 
 
+def _size(p: Path) -> int:
+    if p.is_file():
+        return p.stat().st_size
+    return sum(f.stat().st_size for f in p.rglob("*") if f.is_file()) if p.is_dir() else 0
+
+
+def clean_job(job: Path, deliver: Path | None = None, deep: bool = False, dry: bool = False) -> tuple[int, list[str]]:
+    """Xoá file trung gian sau khi video đã chốt. Giữ kịch bản, lời đọc, mã cảnh, shotlist, review.json để còn sửa lại.
+
+    Luôn xoá: segments/ (đoạn render dùng lại), stills/ và review/ (ảnh kiểm), log render, ảnh bằng chứng tên riêng,
+    bundle Remotion còn sót trong thư mục tạm. --deliver DIR: chép final*.mp4 ra DIR rồi xoá bản trong job.
+    --deep: xoá thêm source.* và audio.wav (tách lại được từ video gốc)."""
+    import shutil
+    import tempfile
+    targets: list[Path] = [job / "segments", job / "stills", job / "review"]
+    targets += [p for pat in ("render*.log", "render-out*.txt", "batch-*.log", "evidence-*.png", "evidence-sheet.jpg",
+                              "ev_*.png") for p in job.glob(pat)]
+    if deep:
+        targets += [p for p in job.glob("source.*")] + [job / "audio.wav"]
+    notes: list[str] = []
+    if deliver:
+        deliver.mkdir(parents=True, exist_ok=True)
+        stem = ascii_name(job.name)
+        for f in (job / "final.mp4", job / "final-nobgm.mp4"):
+            if f.exists():
+                dst = deliver / f"{stem}{f.stem[len('final'):]}.mp4"
+                if not dry:
+                    shutil.copy2(f, dst)
+                notes.append(f"chép {f.name} → {dst}")
+                targets.append(f)
+        if not dry:
+            (job / "delivered.json").write_text(json.dumps({"to": str(deliver), "notes": notes}, ensure_ascii=False,
+                                                           indent=2), encoding="utf-8")
+    tmp = Path(tempfile.gettempdir())
+    import time
+    # Chỉ bundle cũ hơn 30 phút: không đụng lần render/chụp ảnh đang chạy song song.
+    targets += [p for p in tmp.glob("remotion-webpack-bundle-*") if p.is_dir() and time.time() - p.stat().st_mtime > 1800]
+    freed = 0
+    for t in targets:
+        if not t.exists():
+            continue
+        freed += _size(t)
+        if dry:
+            continue
+        if t.is_dir():
+            shutil.rmtree(t, ignore_errors=True)
+        else:
+            t.unlink(missing_ok=True)
+    return freed, notes
+
+
+def cmd_clean(a) -> int:
+    job = Path(a.job).resolve()
+    if not (job / "job.json").exists():
+        raise SystemExit(f"Không phải thư mục job: {job}")
+    freed, notes = clean_job(job, Path(a.deliver).resolve() if a.deliver else None, a.deep, a.dry_run)
+    for n in notes:
+        print(n)
+    print(f"{'SẼ GIẢI PHÓNG' if a.dry_run else 'ĐÃ GIẢI PHÓNG'} {freed / 1e6:.0f} MB · giữ kịch bản, lời đọc, mã cảnh "
+          f"(render lại được: status sẽ báo bước render)")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -400,9 +464,14 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("done"); p.add_argument("--job", required=True)
     p.add_argument("--step", required=True, choices=["ideas", "rewrite", "shotlist"])
     p = sub.add_parser("report"); p.add_argument("--job", required=True)
+    p = sub.add_parser("clean", help="dọn file trung gian sau khi video đã chốt")
+    p.add_argument("--job", required=True)
+    p.add_argument("--deliver", help="chép final*.mp4 ra thư mục này rồi xoá bản trong job")
+    p.add_argument("--deep", action="store_true", help="xoá thêm source.* và audio.wav")
+    p.add_argument("--dry-run", action="store_true", help="chỉ báo sẽ xoá bao nhiêu")
     a = ap.parse_args(argv)
     return {"init": cmd_init, "brief": cmd_brief, "status": cmd_status, "done": cmd_done,
-            "report": cmd_report}[a.cmd](a)
+            "report": cmd_report, "clean": cmd_clean}[a.cmd](a)
 
 
 def _branding_args(p) -> None:
