@@ -149,14 +149,27 @@ lại cả video. Bản trước khi chèn giữ ở `final-base.mp4`.
 
 ## Token và tối ưu
 
-Đo trên video Casio 3 phút (Codex gpt-6.2-sol, rà soát 4 vòng): khoảng **1,24 triệu token mới** (phiên làm 481k, các
-phiên chấm/rà ~760k) và **~59 triệu token đọc lại bộ nhớ đệm**. Bước dựng cảnh, render và rà soát chiếm ~95% phần đọc
-lại, vì mỗi lệnh đều đọc lại toàn bộ ngữ cảnh khi ngữ cảnh đã phình tới ~400k.
+Đo trên cùng một video 3 phút (35 cảnh, Claude Opus làm phiên chính, Sonnet làm phiên con), mỗi bản chạy một lần:
+
+| | v1.2.0 | v1.3.0 |
+|---|---|---|
+| Lượt gọi | 225 | **59** |
+| Tổng token | 35,6 triệu | **4,35 triệu** |
+| – đọc lại bộ nhớ đệm | 33,7 triệu | 3,8 triệu |
+| – token mới + viết ra | 1,9 triệu | 0,56 triệu |
+| Thời gian | 65 phút | 28 phút (bản cũ chạy cùng lúc việc khác, chỉ để tham khảo) |
+
+Tiền hay hạn mức giảm ít hơn tổng token, vì phần giảm nhiều nhất là đọc lại bộ nhớ đệm (loại rẻ). Chi phí lớn là do mỗi
+lượt gọi đều đọc lại toàn bộ ngữ cảnh, nên v1.3.0 cắt số lượt gọi và giữ ngữ cảnh mỗi phiên con dưới ~60k.
 
 Skill đã được tối ưu cho đúng các chỗ đó:
 
 | Tối ưu | Tác dụng |
 |---|---|
+| **Gói đề bài tự đủ** (`plan_shots.py`, `packs/`) | Mỗi lô ~9 cảnh đọc một file là đủ: lời, mốc giờ, ý hình, mẫu mã |
+| **Bộ khối dựng sẵn** (`shots/kit.tsx`) | Thẻ, ô chat, cửa sổ mã, biểu tượng… nên mỗi cảnh chỉ khoảng 2 KB mã |
+| **Lệnh gộp** (`--check`, `--finish`) | Một lệnh kiểm cả lô; một lệnh render + báo cáo + đề bài rà |
+| **Phiên con gọn** (`agents/vremake-canh.md`) | Chỉ 4 công cụ: ngữ cảnh nền ~5k thay vì ~47k token |
 | **Render theo đoạn** (`segments/`) | Sửa cảnh nào chỉ render lại cảnh đó rồi ghép (không nén lại); bản không nhạc dùng lại hình |
 | **Khoá đoạn theo phụ thuộc thật** | Lần theo `import` của từng cảnh; file chứa nhiều cảnh chỉ tính khối của đúng cảnh → sửa 5 cảnh trong file chung chỉ render lại 5 đoạn (trước đây: cả 16) |
 | **Phần thêm** (`addon.py`) | Thêm đoạn mới vào video đã xong: đọc + render ~25 s nội dung mới và ghép ~1 phút, thay vì đọc lại + render lại cả video ~25 phút |
@@ -164,8 +177,6 @@ Skill đã được tối ưu cho đúng các chỗ đó:
 | **Bảng gộp ảnh** | 6 cảnh một tấm thay vì mở từng ảnh (cả lúc tự kiểm lẫn lúc rà) |
 | **Sửa cảnh theo lô bằng phiên con** | Mỗi lô ~8 cảnh một phiên mới; phiên chính không đọc mã thẻ, ngữ cảnh luôn gọn |
 | **Lệnh gộp, ít output** | Nhập cả lô thẻ một lệnh, dò chữ theo cảnh, render chạy tới khi xong rồi in một dòng |
-
-Ước lượng sau tối ưu (chưa đo lại trên video thật): ~0,5–0,7 triệu token mới, ~10–20 triệu token đọc lại.
 
 ## Chất lượng đã kiểm
 

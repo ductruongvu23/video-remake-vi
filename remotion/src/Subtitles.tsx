@@ -1,6 +1,7 @@
 import React from 'react';
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from 'remotion';
 import { loadFont } from '@remotion/google-fonts/BeVietnamPro';
+import { cues, lines } from './cues';
 import type { Sentence } from './types';
 
 const { fontFamily } = loadFont('normal', { weights: ['600', '700'], subsets: ['vietnamese', 'latin'] });
@@ -17,8 +18,10 @@ export const Subtitles: React.FC<{ sentences: Sentence[] }> = ({ sentences }) =>
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const t = frame / fps;
-  const cur = sentences.find((s) => t >= s.start && t < s.end + 0.12);
-  if (!cur) return null;
+  const sent = sentences.find((s) => t >= s.start && t < s.end + 0.12);
+  if (!sent) return null;
+  const parts = cues(sent, height > width ? 56 : 100);
+  const cur = parts.find((s) => t < s.end) ?? parts[parts.length - 1];
   const local = t - cur.start;
   const o = interpolate(local, [0, 0.12], [0, 1], { extrapolateRight: 'clamp' });
   const portrait = height > width;
@@ -41,11 +44,12 @@ export const Subtitles: React.FC<{ sentences: Sentence[] }> = ({ sentences }) =>
           fontSize,
           lineHeight: 1.32,
           textAlign: 'center',
+          textWrap: 'balance',
           opacity: o,
           transform: `translateY(${(1 - o) * 10}px)`,
         }}
       >
-        {prettify(cur.text)}
+        {lines(cur.text, portrait ? 30 : 50).map((l, i) => <div key={i}>{prettify(l)}</div>)}
       </div>
     </AbsoluteFill>
   );

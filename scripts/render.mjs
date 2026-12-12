@@ -122,11 +122,14 @@ if (mode === 'still') {
   const { R, serveUrl, puppeteerInstance, comp } = await open();
   const jobs = [];
   if (want) {
-    const pos = Number(arg('pos', '0.7'));
+    const poss = String(arg('pos', '0.7')).split(',').map(Number); // nhiều mốc: --pos 0.5,0.9
     const ids = want === 'all' ? shots.map((s) => s.id) : want.split(',').map((x) => x.trim());
     for (const id of ids) {
       const s = shots.find((x) => x.id === id) ?? die(`Không có cảnh ${id} trong shotlist`);
-      jobs.push({ t: off + s.start + (s.end - s.start) * pos, out: path.join(job, 'stills', `${prefix}-${id}.png`), label: id });
+      for (const pos of poss) {
+        const tag = poss.length > 1 ? `@${Math.round(pos * 100)}` : '';
+        jobs.push({ t: off + s.start + (s.end - s.start) * pos, out: path.join(job, 'stills', `${prefix}-${id}${tag}.png`), label: id + tag });
+      }
     }
   } else {
     const ats = String(arg('at', '0')).split(',').map(Number);
@@ -146,7 +149,7 @@ if (mode === 'still') {
   if (jobs.length > 1) {
     const sheetBase = path.join(job, 'stills', `${prefix}-sheet`);
     const r = spawnSync(pythonBin(), [path.join(HERE, 'contact_sheet.py'),
-      '--out', sheetBase, '--aspect', props.shotlist.aspect,
+      '--out', sheetBase, '--aspect', props.shotlist.aspect, ...(flag('dense') ? ['--dense'] : []),
       ...jobs.flatMap((j) => ['--img', `${j.out}::${j.label}`])], { encoding: 'utf8' });
     if (r.status === 0) process.stdout.write(r.stdout);
     else console.log(`(không tạo được bảng gộp: ${(r.stderr || '').trim().split('\n').pop()})`);

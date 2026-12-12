@@ -133,9 +133,22 @@ Chỉ báo lỗi của các cảnh trong danh sách trên.
 """
 
 
+def shot_rows(job: Path) -> str:
+    """Mỗi cảnh một dòng: giờ, thẻ, chuyển cảnh, lời đọc — người rà khỏi phải mở shotlist/timing/script."""
+    try:
+        sl = json.loads((job / "shotlist.json").read_text(encoding="utf-8"))
+        sents = json.loads((job / "timing.json").read_text(encoding="utf-8"))["sentences"]
+    except (FileNotFoundError, KeyError):
+        return "\n".join(f"- đọc {job / n}" for n in INPUTS if (job / n).exists())
+    return "\n".join(
+        f"- {s['id']} ({s['start']:.1f}–{s['end']:.1f} s, {s['card'] or 'quay màn hình'}, {s['transition_in']}): "
+        + " ".join(x["text"] for x in sents if x["end"] > s["start"] + 0.05 and x["start"] < s["end"] - 0.05)
+        for s in sl["shots"])
+
+
 def build_prompt(job: Path, attached: bool) -> str:
     guide_txt = _guide()
-    files = "\n".join(f"- {job / n}" for n in INPUTS if (job / n).exists())
+    rows = shot_rows(job)
     shs = sheets(job)
     imgs = "\n".join(f"- {p}" for p in review_images(job, None))
     if shs:
@@ -150,10 +163,13 @@ def build_prompt(job: Path, attached: bool) -> str:
     return f"""Bạn là người rà soát ĐỘC LẬP một video dựng lại bằng motion graphics, lồng tiếng Việt.
 Bạn không tham gia dựng video. Chỉ đọc, không sửa file.
 
-Đọc các file sau (chỉ đọc):
-{files}
+Lời đọc của từng cảnh (đủ để đối chiếu, KHÔNG cần mở file nào khác ngoài ảnh; nhận diện kênh: {job / 'report.md'} nếu có ô INTRO/OUTRO):
+{rows}
 
 {how}
+
+Làm trong tối đa 4 lượt: lượt 1 mở TẤT CẢ bảng gộp cùng một tin nhắn; lượt 2 (nếu cần) mở cùng lúc tối đa 4 ảnh lẻ nghi có lỗi;
+rồi trả lời. Không mở lần lượt từng ảnh lẻ.
 
 Chấm theo hướng dẫn rà soát của video-shotcraft (dưới đây), cộng thêm các điểm bắt buộc của bộ skill này:
 {RULES}

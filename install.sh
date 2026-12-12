@@ -80,6 +80,9 @@ for agent in .codex .claude .agents; do
   dst="$base/skills/video-remake-vi"
   [ -e "$dst" ] || ln -s "$PKG" "$dst"
   LINKS+=(--link "$dst")
+  if [ "$agent" = ".claude" ]; then  # loại phiên con gọn (4 công cụ) cho bước dựng cảnh
+    mkdir -p "$base/agents" && cp "$PKG/agents/vremake-canh.md" "$base/agents/"
+  fi
   echo "    $dst"
 done
 

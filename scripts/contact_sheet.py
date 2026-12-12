@@ -14,6 +14,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 LAYOUT = {"9:16": (3, 2, 480), "16:9": (2, 3, 800), "1:1": (3, 2, 520)}  # cột, hàng, rộng ô (px)
+DENSE = {"9:16": (4, 2, 384), "16:9": (3, 4, 512), "1:1": (4, 3, 384)}  # cỡ ~1568 px: không bị thu nhỏ khi agent mở ảnh
 GAP = 8
 
 
@@ -26,8 +27,9 @@ def _font(size: int):
     return ImageFont.load_default()
 
 
-def make_sheets(items: list[tuple[Path, str]], out_base: Path, aspect: str = "9:16") -> list[Path]:
-    cols, rows, cw = LAYOUT.get(aspect, LAYOUT["9:16"])
+def make_sheets(items: list[tuple[Path, str]], out_base: Path, aspect: str = "9:16", dense: bool = False) -> list[Path]:
+    table = DENSE if dense else LAYOUT
+    cols, rows, cw = table.get(aspect, table["9:16"])
     items = [(Path(p), lab) for p, lab in items if Path(p).exists()]
     if not items:
         return []
@@ -62,6 +64,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--aspect", default="9:16")
+    ap.add_argument("--dense", action="store_true", help="nhiều ô hơn mỗi bảng (ít ảnh, ít token)")
     ap.add_argument("--img", action="append", default=[], help="đường_dẫn::nhãn")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
@@ -69,7 +72,7 @@ def main() -> int:
     for s in a.img:
         p, _, lab = s.rpartition("::") if "::" in s else (s, "", Path(s).stem)
         items.append((Path(p), lab))
-    outs = make_sheets(items, a.out, a.aspect)
+    outs = make_sheets(items, a.out, a.aspect, a.dense)
     for o in outs:
         print(f"BẢNG: {o}")
     return 0 if outs else 1

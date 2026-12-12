@@ -4,11 +4,15 @@ import {
 } from 'remotion';
 import { SUB_FONT } from './Subtitles';
 import type { Branding, LogoCfg } from './types';
+import theme from './shots/theme.json';
 
-/** Màu mặc định (giống DemoStage). */
-const BG = '#0e1116';
-const INK = '#f4f1ea';
-const ACCENT = '#ff8a3d';
+/** Màu theo theme.json (mặc định giống DemoStage). */
+const { bg: BG, ink: INK, accent: ACCENT } = theme;
+/** Chữ trên nền màu c: tối nếu c sáng, trắng nếu c đậm. */
+const on = (c: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  return 0.3 * r + 0.59 * g + 0.11 * b > 150 ? '#14110d' : '#ffffff';
+};
 
 /** Cạnh ngắn × size = cạnh dài nhất của logo (px). */
 export const logoBox = (logo: LogoCfg, width: number, height: number) => Math.round(Math.min(width, height) * logo.size);
@@ -97,7 +101,7 @@ export const Intro: React.FC<{ b: Branding; seconds: number }> = ({ b, seconds }
 
   return (
     <AbsoluteFill style={{ background: `radial-gradient(circle at 50% 44%, #13233d 0%, #0a0f1a 55%, #05070c 100%)`,
-      opacity: 1 - outT, overflow: 'hidden', fontFamily: SUB_FONT, color: INK }}>
+      opacity: 1 - outT, overflow: 'hidden', fontFamily: SUB_FONT, color: '#f4f1ea' /* nền intro luôn tối */ }}>
       {/* lưới mờ chạy chậm */}
       <AbsoluteFill style={{ opacity: 0.18,
         backgroundImage: `linear-gradient(${ACCENT2}22 1px, transparent 1px), linear-gradient(90deg, ${ACCENT2}22 1px, transparent 1px)`,
@@ -198,7 +202,7 @@ export const Outro: React.FC<{ b: Branding; seconds: number }> = ({ b, seconds }
   const ot = b.outro!;
   const fs = short * 0.068;
   return (
-    <AbsoluteFill style={{ background: `radial-gradient(circle at 50% 40%, #1b2230 0%, ${BG} 64%)`,
+    <AbsoluteFill style={{ background: `radial-gradient(circle at 50% 40%, ${theme.card} 0%, ${BG} 64%)`,
       opacity: fadeIn * out, alignItems: 'center', justifyContent: 'center', fontFamily: SUB_FONT, color: INK }}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: short * 0.04,
         maxWidth: width * 0.84, textAlign: 'center' }}>
@@ -217,7 +221,7 @@ export const Outro: React.FC<{ b: Branding; seconds: number }> = ({ b, seconds }
           opacity: btnIn, transform: `scale(${(0.8 + 0.2 * btnIn) * press})` }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: short * 0.018,
             padding: `${short * 0.022}px ${short * 0.055}px`, borderRadius: 999,
-            background: done ? '#2a3140' : ACCENT, color: done ? INK : '#14110d',
+            background: done ? theme.line : ACCENT, color: done ? INK : on(ACCENT),
             fontSize: short * 0.045, fontWeight: 700 }}>
             {done ? '✓ Đã theo dõi' : 'Theo dõi'}
           </div>

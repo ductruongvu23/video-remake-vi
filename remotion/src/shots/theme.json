@@ -1,0 +1,16 @@
+{
+  "bg": "#0e1116",
+  "ink": "#f4f1ea",
+  "dim": "#9aa3b2",
+  "line": "#2a3140",
+  "card": "#171c25",
+  "accent": "#ff8a3d",
+  "hot": "#ffd166",
+  "ok": "#3ddc84",
+  "bad": "#ff5d5d",
+  "codeBg": "#0a0d12",
+  "codeInk": "#e6edf3",
+  "codeKey": "#5cc2ff",
+  "codeStr": "#ffc15a",
+  "grid": ""
+}

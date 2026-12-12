@@ -132,8 +132,8 @@ def _command(step: str, job: Path, jd: dict) -> str:
         "rewrite": f"(agent) viết {job / 'script.vi.md'} rồi: {py} \"{r / 'scripts/vremake_cli.py'}\" done --job {j} --step rewrite",
         "fidelity": f'{py} "{r / "scripts/check_fidelity_static.py"}" --job {j}  →  {py} "{r / "scripts/run_verifier.py"}" --job {j} --round N',
         "narrate": f'{py} "{r / "scripts/narrate.py"}" --job {j} --voice "{jd.get("voice", "Hải Đăng")}" --tempo {jd.get("tempo", 1.12)}',
-        "shotlist": f"(agent) dựng cảnh theo skill compose; aspect={jd.get('aspect', '9:16')}; sửa cảnh theo lô: "
-                    f'{py} "{r / "scripts/compose_batch.py"}" --job {j} --split',
+        "shotlist": f"(agent) dựng cảnh theo skill compose (lối nhanh), aspect={jd.get('aspect', '9:16')}: "
+                    f'{py} "{r / "scripts/plan_shots.py"}" --job {j} --brief  →  viết design.md, theme.json, plan.txt  →  --build',
         "render": f'node "{r / "scripts/render.mjs"}" --job {j}  →  {py} "{r / "scripts/vremake_cli.py"}" report --job {j}',
     }[step]
 
@@ -169,7 +169,7 @@ def compose_progress(job: Path) -> list[str]:
     if has_proj and sl is not None:
         need = [s["id"] for s in sl["shots"] if s["kind"] == "card"]
         missing = [i for i in need if not (shots_dir / f"{i}.tsx").exists()]
-        rows.append(f"{_mark(not missing)} 5. import_card.py: {len(need) - len(missing)}/{len(need)} cảnh card đã có"
+        rows.append(f"{_mark(not missing)} 5. cảnh đã viết: {len(need) - len(missing)}/{len(need)} cảnh card đã có"
                     + (f" — thiếu {', '.join(missing[:12])}{'…' if len(missing) > 12 else ''}" if missing else ""))
         try:
             from check_shots import check_imported_styles
@@ -342,7 +342,7 @@ def cmd_report(a) -> int:
     # Bảng gộp (6 ô một tấm) cho người rà xem một lần — ít ảnh, ít token hơn mở từng ảnh.
     from contact_sheet import make_sheets
     order = (["INTRO"] if off else []) + [s["id"] for s in sl["shots"]] + (["OUTRO"] if branding.outro_seconds(br) else [])
-    n_sheets = len(make_sheets([(rev / f"{n}.jpg", n) for n in order], rev / "sheets" / "sheet", sl["aspect"]))
+    n_sheets = len(make_sheets([(rev / f"{n}.jpg", n) for n in order], rev / "sheets" / "sheet", sl["aspect"], dense=True))
     rows = "\n".join(f"| {s['id']} | {s['start']:.2f}–{s['end']:.2f} | {', '.join(s['idea_ids'])} | "
                      f"{s['card'] or 'quay màn hình'} | {s['style_key'] or s.get('clip') or ''} | {s['transition_in']} |"
                      for s in sl["shots"])
@@ -395,7 +395,7 @@ def clean_job(job: Path, deliver: Path | None = None, deep: bool = False, dry: b
     --deep: xoá thêm source.* và audio.wav (tách lại được từ video gốc)."""
     import shutil
     import tempfile
-    targets: list[Path] = [job / "segments", job / "stills", job / "review"]
+    targets: list[Path] = [job / "segments", job / "stills", job / "review", job / "packs"]
     targets += [p for pat in ("render*.log", "render-out*.txt", "batch-*.log", "evidence-*.png", "evidence-sheet.jpg",
                               "ev_*.png") for p in job.glob(pat)]
     if deep:

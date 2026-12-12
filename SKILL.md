@@ -89,10 +89,10 @@ lint chữ sót, ảnh tĩnh…) — làm tiếp từ dòng `[ ]` đầu tiên, 
 Render xong mà chưa rà → `status` báo `BƯỚC TIẾP: review`.
 
 **Tiết kiệm token:** mỗi lệnh agent chạy đều đọc lại toàn bộ ngữ cảnh, nên ngữ cảnh lớn × nhiều lệnh là chỗ tốn nhất
-(đo trên một video 3 phút: bước dựng–render–rà chiếm ~95%). Ở bước dựng làm đúng theo compose SKILL.md: sửa cảnh theo
-lô bằng phiên con (`compose_batch.py`), lệnh gộp (`import_card.py --all`, `still --shots` + bảng gộp), render theo đoạn
-(chỉ render lại cảnh đã sửa), rà soát từ vòng 2 chỉ xem cảnh đã sửa; lệnh dài chạy tiền cảnh tới khi xong, không hỏi
-tiến độ; không in nguyên file lớn ra màn hình. Giao việc cho subagent (chấm ý, sửa lô, rà soát) bằng cách **trỏ tới
+(đo 2026-12-12 trên một video 3 phút: 225 lượt = 35,6 triệu token, riêng 5 phiên con dựng cảnh 26 triệu). **Số lượt gọi
+quyết định chi phí**: gộp mọi lệnh độc lập vào một tin nhắn, không mở mã nguồn script/schema để "xem thử", không xem tiến
+độ, không tự xem lại thứ phiên con đã kiểm. Bước dựng làm đúng các lượt ghi trong compose SKILL.md (lối nhanh: hình viết
+bằng bộ khối `kit.tsx` từ một gói đề bài tự đủ, không sửa bản sao demo). Không in nguyên file lớn ra màn hình. Giao việc cho subagent (chấm ý, sửa lô, rà soát) bằng cách **trỏ tới
 file đề bài** (`--print-prompt > JOB/….md`, subagent tự đọc) thay vì dán đề bài vào phiên chính — mỗi đề bài 6–40 KB
 dán vào sẽ bị đọc lại ở mọi lượt sau; subagent dùng model rẻ (Sonnet) là đủ.
 

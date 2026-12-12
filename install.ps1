@@ -95,6 +95,11 @@ foreach ($agent in @('.codex', '.claude', '.agents')) {
   $dst = Join-Path $skills 'video-remake-vi'
   if (-not (Test-Path $dst)) { New-Item -ItemType Junction -Path $dst -Target $Pkg | Out-Null }
   $links += $dst
+  if ($agent -like '*claude*') {  # loại phiên con gọn (4 công cụ) cho bước dựng cảnh; nhận ở phiên Claude mở sau khi cài
+    $ag = Join-Path $base 'agents'
+    New-Item -ItemType Directory -Force $ag | Out-Null
+    Copy-Item (Join-Path $Pkg 'agents\vremake-canh.md') $ag -Force
+  }
   Write-Host "    $dst"
 }
 

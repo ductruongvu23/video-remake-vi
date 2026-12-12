@@ -7,6 +7,7 @@ import { Subtitles } from './Subtitles';
 import { TransitionIn } from './transitions';
 import { Intro, LogoInsetContext, LogoOverlay, Outro, logoInset } from './Branding';
 import type { RemakeProps } from './types';
+import theme from './shots/theme.json';
 
 /** Phần nội dung: các cảnh + phụ đề + giọng đọc. Thời gian tính từ đầu phần này. */
 const Content: React.FC<RemakeProps> = ({ shotlist, timing, audio, subtitles = true }) => {
@@ -41,7 +42,7 @@ export const Remake: React.FC<RemakeProps> = (props) => {
   const outroF = Math.round((b?.outro?.seconds ?? 0) * fps);
   const contentF = Math.max(1, durationInFrames - introF - outroF);
   return (
-    <AbsoluteFill style={{ background: '#0c0f14' }}>
+    <AbsoluteFill style={{ background: theme.bg }}>
       {b && introF > 0 && (
         <Sequence durationInFrames={introF} name="Intro">
           <Intro b={b} seconds={b.intro!.seconds} />

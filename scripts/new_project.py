@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vremake import config, schemas  # noqa: E402
 
 TEMPLATE = config.PACKAGE_DIR / "remotion"
-KEEP_IF_EXISTS = {"src/shots/index.ts"}
+KEEP_IF_EXISTS = {"src/shots/index.ts", "src/shots/theme.json"}
 
 
 def ascii_name(name: str) -> str:
