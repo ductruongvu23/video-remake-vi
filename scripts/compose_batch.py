@@ -182,6 +182,7 @@ def write_pack(job: Path, spec: str) -> Path:
                        if not re.match(r"\s*-\s*S\d+\s*:", x)).strip() if dm.exists() else ""
     chk = f'"{_py()}" "{ROOT / "scripts/compose_batch.py"}" --job "{job}" --shots {spec} --check'
     out = job / "packs" / f"{spec.replace(',', '_')}.md"
+    art = (ROOT / "skills/compose/nguoi-minh-hoa.md").read_text(encoding="utf-8") if "người minh họa" in design.lower() else ""
     out.parent.mkdir(exist_ok=True)
     out.write_text(f"""# Dựng {len(rows)} cảnh video tiếng Việt, khung {w}×{h}
 File này ĐỦ mọi thứ. KHÔNG đọc file nào khác (SKILL.md, design.md, kit.tsx, mã demo, cảnh của lô khác).
@@ -218,6 +219,7 @@ Không chạy lệnh nào khác, không in lại file vừa viết, không tạo
 ## Thiết kế chung (màu đã nạp sẵn vào T)
 {design or '(theo màu T)'}
 
+{art}
 ## Các cảnh
 {chr(10).join(rows)}
 """, encoding="utf-8")

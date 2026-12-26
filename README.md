@@ -147,6 +147,15 @@ Thời gian: video ~2–3 phút mất khoảng 15–50 phút tuỳ máy và agen
 Agent đọc và render **riêng phần thêm** rồi chèn vào `final.mp4` (`scripts/addon.py`) — không đọc lại, không render
 lại cả video. Bản trước khi chèn giữ ở `final-base.mp4`.
 
+## Kiểu người minh họa
+
+![Dàn nhân vật vẽ phẳng, mỗi người một bộ đồ cố định](docs/images/nguoi-minh-hoa.jpg)
+
+Chọn phong cách "tranh phẳng có người minh họa" khi muốn kể chuyện bằng nhân vật thay vì thẻ chữ (video học tập, giới thiệu
+dự án). Skill có sẵn 12 kiểu trang phục, 15 dáng tay, 9 nét mặt, 6 phông nền và hơn 50 đồ vật; mỗi nhân vật giữ nguyên bộ đồ và
+kiểu tóc suốt video, đổi nét mặt và cử chỉ đúng lúc lời nhắc tới. Quy tắc vẽ và cách dùng:
+[skills/compose/nguoi-minh-hoa.md](skills/compose/nguoi-minh-hoa.md).
+
 ## Token và tối ưu
 
 Đo trên cùng một video 3 phút (35 cảnh, Claude Opus làm phiên chính, Sonnet làm phiên con), mỗi bản chạy một lần:
@@ -168,6 +177,7 @@ Skill đã được tối ưu cho đúng các chỗ đó:
 |---|---|
 | **Gói đề bài tự đủ** (`plan_shots.py`, `packs/`) | Mỗi lô ~9 cảnh đọc một file là đủ: lời, mốc giờ, ý hình, mẫu mã |
 | **Bộ khối dựng sẵn** (`shots/kit.tsx`) | Thẻ, ô chat, cửa sổ mã, biểu tượng… nên mỗi cảnh chỉ khoảng 2 KB mã |
+| **Bộ người minh họa** (`shots/art.tsx`, `things.tsx`) | Người, nhà cửa, đồ vật vẽ phẳng dùng lại được, không phải vẽ lại từng cảnh |
 | **Lệnh gộp** (`--check`, `--finish`) | Một lệnh kiểm cả lô; một lệnh render + báo cáo + đề bài rà |
 | **Phiên con gọn** (`agents/vremake-canh.md`) | Chỉ 4 công cụ: ngữ cảnh nền ~5k thay vì ~47k token |
 | **Render theo đoạn** (`segments/`) | Sửa cảnh nào chỉ render lại cảnh đó rồi ghép (không nén lại); bản không nhạc dùng lại hình |

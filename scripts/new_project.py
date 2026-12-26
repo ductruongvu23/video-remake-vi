@@ -2,7 +2,7 @@
 
     python scripts/new_project.py --job JOB [--bgm PATH]
 
-- Chép khung từ ROOT/remotion (ghi đè file khung; giữ nguyên src/shots/index.ts và các cảnh agent viết).
+- Chép khung từ ROOT/remotion (ghi đè file khung; giữ nguyên src/shots/index.ts, art.tsx, things.tsx và các cảnh agent viết).
 - node_modules: junction/symlink tới ~/.video-remake-vi/remotion/node_modules (cài một lần cho mọi job).
 - public/: narration.wav, clip quay màn hình, BGM — đổi sang tên ASCII; ghi public/props.json.
 """
@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vremake import config, schemas  # noqa: E402
 
 TEMPLATE = config.PACKAGE_DIR / "remotion"
-KEEP_IF_EXISTS = {"src/shots/index.ts", "src/shots/theme.json"}
+KEEP_IF_EXISTS = {"src/shots/index.ts", "src/shots/theme.json", "src/shots/art.tsx", "src/shots/things.tsx"}
 
 
 def ascii_name(name: str) -> str:

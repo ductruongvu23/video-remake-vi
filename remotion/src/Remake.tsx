@@ -4,7 +4,7 @@ import { SHOTS } from './shots';
 import { ClipShot } from './shots/ClipShot';
 import { Placeholder } from './shots/Placeholder';
 import { Subtitles } from './Subtitles';
-import { TransitionIn } from './transitions';
+import { TransitionIn, TRANSITION_FRAMES } from './transitions';
 import { Intro, LogoInsetContext, LogoOverlay, Outro, logoInset } from './Branding';
 import type { RemakeProps } from './types';
 import theme from './shots/theme.json';
@@ -14,9 +14,12 @@ const Content: React.FC<RemakeProps> = ({ shotlist, timing, audio, subtitles = t
   const { fps, width, height } = useVideoConfig();
   return (
     <AbsoluteFill>
-      {shotlist.shots.map((shot) => {
+      {shotlist.shots.map((shot, i) => {
         const from = Math.round(shot.start * fps);
-        const dur = Math.max(1, Math.round(shot.end * fps) - from);
+        // Giữ cảnh này nằm dưới trong lúc cảnh sau đang vào; không giữ thì màn hình nháy màu nền.
+        const next = shotlist.shots[i + 1];
+        const hold = next && next.transition_in !== 'cut' ? TRANSITION_FRAMES : 0;
+        const dur = Math.max(1, Math.round(shot.end * fps) - from) + hold;
         const sentences = timing.sentences
           .filter((s) => s.end > shot.start && s.start < shot.end)
           .map((s) => ({ ...s, start: s.start - shot.start, end: s.end - shot.start }));

@@ -9,8 +9,8 @@ import type { ShotProps } from '../types';
  */
 export const ClipShot: React.FC<ShotProps & { startFrom?: number }> = ({ shot, width, height, startFrom = 0 }) => {
   const f = useCurrentFrame();
-  const { fps, durationInFrames } = useVideoConfig();
-  const s = interpolate(f, [0, durationInFrames], [1, 1.06]);
+  const { fps } = useVideoConfig();
+  const s = interpolate(f, [0, (shot.end - shot.start) * fps], [1, 1.06]);
   const pad = Math.min(width, height) * 0.05;
   if (!shot.clip) return null;
   return (

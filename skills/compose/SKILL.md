@@ -26,7 +26,8 @@ Viết ba file rồi chạy `PY ROOT/scripts/plan_shots.py --job JOB --build`:
   (`grid` = màu lưới nền, vd. `"rgba(61,220,132,.05)"`, rỗng = không lưới). Áp cho mọi cảnh, intro và outro. Chữ trên khối
   `accent/ok/bad` là trắng nên các màu đó phải đủ đậm.
 - `JOB/design.md`: **≤ 15 dòng**: phong cách, không khí, điều cấm riêng của video này. Không chép lại mã màu hay quy tắc
-  chung (gói đề bài đã có).
+  chung (gói đề bài đã có). Chọn kiểu tranh có nhân vật → ghi cụm **người minh họa** kèm tên các nhân vật, và viết
+  `src/shots/cast.tsx` sau khi dựng khung, trước khi giao gói (xem `nguoi-minh-hoa.md`); gói tự kèm bộ hình và quy tắc vẽ.
 - `JOB/plan.txt`: mỗi cảnh một dòng, đúng thứ tự lời:
   `ý | thẻ[:kiểu] | chuyển cảnh hoặc - | tiêu đề 2–6 từ | nhãn nhỏ hoặc - | hình phải vẽ`
   - 1 ý → 1 cảnh; ý < 1,5 s gộp với ý bên cạnh (`I01,I02`); ý > 9 s có thể tách bằng `I05@2` (bắt đầu từ câu thứ 2).

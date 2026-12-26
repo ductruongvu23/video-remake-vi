@@ -33,7 +33,7 @@ A. Nội dung
 - Giọng đọc (mặc định "Hải Đăng") và tốc độ (1.10–1.15).
 B. Hình
 - **Phong cách giao diện** (nêu 3–4 hướng kèm mô tả, vd. tối terminal/dev; sáng tối giản kiểu slide; màu thương hiệu
-  lấy từ logo; sôi động kiểu TikTok) và màu chủ đạo. Ghi vào `JOB/design.md`.
+  lấy từ logo; sôi động kiểu TikTok; **tranh phẳng có người minh họa** hợp video kể chuyện, học tập, giới thiệu dự án) và màu chủ đạo. Ghi vào `JOB/design.md`.
 - Có cần **xem mẫu 2–3 cảnh** để duyệt phong cách trước khi dựng cả video không (khuyên có — rẻ hơn nhiều so với
   dựng xong rồi làm lại).
 C. Kênh — các mục 1–5 dưới đây.

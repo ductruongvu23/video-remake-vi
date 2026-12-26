@@ -244,7 +244,11 @@ fs.mkdirSync(segDir, { recursive: true });
 const manPath = path.join(segDir, 'manifest.json');
 const man = fs.existsSync(manPath) ? JSON.parse(fs.readFileSync(manPath, 'utf8')) : { segments: {} };
 const only = new Set((arg('only') ?? '').split(',').map((x) => x.trim()).filter(Boolean));
-for (const s of segs) s.key = sha({ k: s.shot ? shotKey(s.shot) : commonKey, n: s.name, from: s.from, to: s.to });
+// Đầu mỗi cảnh (trừ 'cut') còn thấy cảnh trước nằm dưới (Remake.tsx) → cảnh trước đổi thì đoạn này cũng phải render lại.
+segs.forEach((s, i) => {
+  const under = s.shot && s.shot.transition_in !== 'cut' ? segs[i - 1]?.shot : null;
+  s.key = sha({ k: s.shot ? shotKey(s.shot) : commonKey, under: under ? shotKey(under) : null, n: s.name, from: s.from, to: s.to });
+});
 
 const todo = segs.filter((s) => only.has(s.name) || man.segments[s.name]?.key !== s.key
   || !fs.existsSync(path.join(segDir, `${s.name}.mp4`)));
